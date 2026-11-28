@@ -17,7 +17,7 @@
 | Eventos | Actualizar estado | consumidor / `estado_red` | 03 | AC-08-2 |
 | Eventos | Consultar lista de eventos | catálogo | 01, 08 | RF-01c |
 | Eventos | Administrar lista de eventos | servidor-aplicacion | 08 | RF-33 |
-| Eventos | Registrar alarma / Persistir alarma | consumidor (`cola.criticos`) | 07 | AC-07-2 |
+| Eventos | Registrar alarma / Persistir alarma | consumidor (`topic.criticos` vía ICE/IceStorm) | 07 | AC-07-2 |
 | Eventos | Notificar la alarma | SSE por zona (Observer) | 07, 08 | AC-07-4 |
 | Eventos | Atender alarma | servidor-aplicacion | 08 | AC-08-3 |
 | Asignación | Asignar circuitos y zonas | servidor-aplicacion | 08, 03 | AC-08-1 |
@@ -31,14 +31,13 @@ Fuera del CUC: la API externa quedó como P2 sin implementar (D-16). Grupo 5 del
 Detalle de cada patrón: 13-patrones-implementacion.md.
 
 ## Driver → patrón → métrica
-| Driver (QAW) | Patrón | Escenario | Métrica |
-|---|---|---|---|
-| Rendimiento bajo ráfaga | Async Queuing, Thread Pool | E2 | throughput, p95, rechazo |
-| Confiabilidad de alarmas | Reliable Messaging | E3, E4 | pérdida de críticos |
-| Notificación a operadores | Observer | E5 | latencia notificación |
-| Seguridad | Proxy | pruebas 08 | matriz de roles |
-| Análisis anual | Master-Worker | E6 | tiempo, CPU/RAM |
-| Interoperabilidad/Modificabilidad | contrato JSON/HTTP, MVC, lista de eventos (Broker descartado, 13 §4) | E7 | cambios y tiempo |
+| QAW | Driver | Patrón | Escenario | Métrica |
+|---|---|---|---|---|
+| QAW-1 (hora pico, corte masivo) | Rendimiento y Concurrencia | Async Queuing (IceStorm), Thread Pool, Observer | E2, E5 | % alarmas <5 s, datagramas perdidos, carga del mapa <2 s con 30 operadores |
+| QAW-2 (crecimiento 800k→2M) | Escalabilidad y Rendimiento | Async Queuing, Master-Worker (Broker/IceGrid) | E3, E6 | throughput vs volumen, 0 indisponibilidad, balance <4 h |
+| QAW-3 (acceso indebido al mapa) | Seguridad y Rendimiento | Proxy (bloqueo de cuenta + roles/zona) | E9, pruebas 08 | % accesos rechazados, intentos hasta bloqueo, consultas/estados falsos (0), tiempo de alerta |
+| QAW-4 (interoperabilidad) | Interoperabilidad/Modificabilidad | contrato JSON/HTTP, MVC, lista de eventos, **Broker (ICE/IceGrid, implementado — D-20/D-21)** | E7, AC-07-5 | cambios y tiempo, reubicación transparente |
+| (confiabilidad de críticos, transversal) | Fiabilidad | Reliable Messaging (Outbox/Inbox sobre ICE) | E4, AC-07-2 | pérdida de críticos |
 
 ## Rúbrica
 - Drivers/QAW 15 % → 09, tabla de drivers.

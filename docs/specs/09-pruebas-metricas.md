@@ -1,19 +1,20 @@
 # 09 – Pruebas y métricas (validación experimental)
 
 ## Métricas
-Throughput (msg/s), latencia de respuesta p50/p95/p99, latencia extremo a extremo (envío→persistido) p50/p95/p99, tasa de éxito / rechazo / pérdida, latencia de notificación a 30 operadores, tiempo del análisis anual y CPU/RAM.
+Throughput (msg/s), latencia de respuesta p50/p95/p99, latencia extremo a extremo (envío→persistido) p50/p95/p99, tasa de éxito / rechazo / pérdida, latencia de notificación a 30 operadores, tiempo de carga del mapa con 30 operadores conectados, tiempo del análisis anual, CPU/RAM, y para seguridad (QAW-3): % de accesos rechazados sin autenticar, intentos hasta el bloqueo de cuenta, consultas no autorizadas exitosas, estados falsos aplicados y tiempo hasta la alerta al administrador.
 
 ## Escenarios (cada uno en monolito y distribuido, misma semilla y presupuesto)
-| ID | Escenario | Qué mide |
-|---|---|---|
-| E1 | Carga sostenida (24 msg/s) 10 min | Línea base de latencia |
-| E2 | Ráfagas a varios volúmenes: 250, 1.000, 2.500 (QAW-1) y 5.000 dg/s, 60 s cada una | Throughput, rechazo, pérdida vs volumen |
-| E3 | Críticos bajo ráfaga (LAST_GASP) | Entrega y latencia de alarmas |
-| E4 | Falla del consumidor 10 s | Pérdida de críticos |
-| E5 | 30 operadores conectados | Latencia de notificación |
-| E6 | Análisis anual (monolito secuencial vs distribuido) | Tiempo, CPU, RAM, corrección |
-| E7 | Modificabilidad/Interoperabilidad: añadir un código de evento sin tocar código y sumar un tipo de dispositivo que envía el mismo JSON | Cambios de código/configuración y tiempo |
-| E8 | Fallo inducido (consumidor/worker) | Success rate vs missing rate |
+| ID | Escenario | Qué mide | QAW |
+|---|---|---|---|
+| E1 | Carga sostenida (24 msg/s) 10 min | Línea base de latencia | – |
+| E2 | Hora pico: 1.000 dg/s 1 h de fondo + 500 `LAST_GASP` de un circuito en 1 min + 30 operadores consultando el mapa a la vez | Throughput, % alarmas <5 s, datagramas confirmados perdidos, tiempo de carga del mapa | QAW-1 |
+| E3 | Escalera de crecimiento: 250, 1.000, 2.500 y 5.000 dg/s, 60 s cada escalón, hasta 62 M dg/día equivalentes | Throughput, rechazo, pérdida vs volumen, indisponibilidad | QAW-2 |
+| E4 | Falla del consumidor 10 s | Pérdida de críticos | AC-07-2 |
+| E5 | 30 operadores conectados, carga normal | Latencia de notificación, tiempo de carga del mapa | QAW-1 |
+| E6 | Análisis anual (monolito secuencial vs distribuido) con todos los transformadores | Tiempo (objetivo <4 h a 2M medidores), CPU, RAM, corrección | QAW-2 |
+| E7 | Modificabilidad/Interoperabilidad: añadir un código de evento sin tocar código y sumar un tipo de dispositivo que envía el mismo JSON; reubicar `maestro-analitica` vía IceGrid | Cambios de código/configuración y tiempo | QAW-4 |
+| E8 | Fallo inducido (consumidor/worker) | Success rate vs missing rate | AC-07-3 |
+| E9 | Seguridad: 100 intentos de contraseña/min contra `/api/auth/login`; con una sesión válida, intentos de `GET /api/circuitos/{id}` y `POST /api/eventos` (estado falso de corte) sobre circuitos no asignados; 2.500 dg/s de fondo y 30 operadores conectados | % accesos sin autenticar rechazados, bloqueo a los 5 intentos, consultas no autorizadas exitosas (debe ser 0), estados falsos aplicados al mapa (debe ser 0), tiempo hasta la alerta al administrador, tiempo de carga del mapa | QAW-3 |
 
 ## Requisitos
 - RF-45 Cada corrida guarda resultados en `metricas/<escenario>-<arq>-<fecha>.csv` y un resumen.

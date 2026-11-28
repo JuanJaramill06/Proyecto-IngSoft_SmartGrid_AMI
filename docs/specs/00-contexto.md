@@ -13,8 +13,8 @@ Fuera: hardware real de medidores, facturación, autenticación corporativa exte
 - **Pérdida**: (energía macro − suma energía medidores) / energía macro.
 - **Crítico**: evento `LAST_GASP`, `TAMPER_ALARM`, `OVERLOAD`.
 
-## Stack (decisiones D-01…D-04)
-Java 17, Spring Boot 3.x, Maven; PostgreSQL 16; RabbitMQ 3.13 (1 nodo); nginx; Docker Compose; HTTP/JSON + SSE.
+## Stack (decisiones D-02…D-04, D-20/D-21)
+Java 17, Spring Boot 3.x, Maven; PostgreSQL 16; **ZeroC ICE 3.7 (Java mapping)** para todo el middleware interno del distribuido (sustituye a RabbitMQ, D-20); nginx; Docker Compose; HTTP/JSON + SSE (API externa/UI del `servidor-aplicacion`, sin cambios).
 
 ## Reglas globales
 - RNF-01 Mismo presupuesto de recursos para monolito y distribuido (comparación justa).

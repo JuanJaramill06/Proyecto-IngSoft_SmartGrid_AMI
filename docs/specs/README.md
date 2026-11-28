@@ -27,10 +27,10 @@ Cada archivo es una especificación autocontenida. Se le entrega a la IA **una a
 ## Prioridades
 - **P0**: sin esto no hay entrega defendible (implementación 35 %).
 - **P1**: completa los CUC; se corta si a las 5 PM del sábado no está listo.
-- **P2**: mejora (API externa, `broker-registro`, métricas extra); solo si sobra tiempo.
+- **P2**: mejora (API externa, métricas extra); solo si sobra tiempo. `broker-registro` (ICE/IceGrid) ya **no** es P2: pasó a P0 obligatorio por D-20/D-21.
 
 ## Reglas de trabajo
 1. Solo se implementa lo que está en el diagrama; el diagrama solo muestra lo implementado.
 2. Ningún componente se agrega sin AC y sin fila en 11-trazabilidad.
 3. Convención de IDs: `RF-xx` (funcional), `RNF-xx` (no funcional), `AC-xx` (aceptación), `D-xx` (decisión).
-4. Compuerta viernes 8 PM: lo condicional (nginx, panel por zona, mapa, asignación de zonas) pasa a "dentro" o "fuera" y se actualiza el diagrama. Reliable Messaging, Async Queuing, Master-Worker y la política de entrega son P0 y no se recortan.
+4. Compuerta viernes 8 PM: lo condicional (nginx, panel por zona, mapa, asignación de zonas) pasa a "dentro" o "fuera" y se actualiza el diagrama. Reliable Messaging, Async Queuing, Master-Worker, **Broker (ICE/IceGrid, D-20/D-21)** y la política de entrega son P0 y no se recortan.

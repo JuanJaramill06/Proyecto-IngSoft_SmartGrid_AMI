@@ -3,21 +3,26 @@
 Dos proyectos Compose independientes: `smartgrid_mono` y `smartgrid_dist`. No se ejecutan al mismo tiempo durante las mediciones.
 
 ## Puertos
-nginx 18080 (distribuido) · monolito 18081 · RabbitMQ gestión 127.0.0.1:18672 · Postgres 127.0.0.1:15432 (dist) / 15433 (mono).
+nginx 18080 (distribuido) · monolito 18081 · **IceGrid Registry** 127.0.0.1:14061 (cliente) / 127.0.0.1:14062 (servidor/admin) · Postgres 127.0.0.1:15432 (dist) / 15433 (mono).
+
+*(D-20: reemplaza el puerto de gestión de RabbitMQ 18672 de versiones anteriores de esta spec.)*
 
 ## Presupuesto de recursos (igual para ambos; límites, no reservas)
 Fase tiempo real (suma 4,4 CPU incluyendo simulador; son límites, no reservas):
 | Servicio | CPU | RAM |
 |---|---|---|
 | PostgreSQL | 1,5 | 6 GB |
-| RabbitMQ | 0,5 | 2 GB |
-| receptor | 0,5 | 1 GB |
+| IceGrid Registry | 0,3 | 512 MB |
+| receptor | 0,7 | 1 GB |
 | consumidor | 0,8 | 2 GB |
 | servidor-aplicacion | 0,3 | 1 GB |
 | nginx | 0,2 | 128 MB |
 | simulador | 0,6 | 1 GB |
-Fase análisis anual (el tráfico en vivo está detenido): PostgreSQL 1,5 + maestro 0,2 + 3 workers × 0,5 + servidor-aplicacion 0,2 = 3,4 CPU; RAM ≈ 6 + 1 + 3 + 1 GB.
-El monolito recibe la misma bolsa total: un contenedor de aplicación con la suma de receptor, consumidor, servidor-aplicacion, RabbitMQ y nginx (2,3 CPU, 6,1 GB) más PostgreSQL y simulador iguales. En el análisis anual usa un solo hilo.
+
+*(IceGrid Registry pesa menos que RabbitMQ (0,5→0,3 CPU; 2 GB→512 MB), así que el margen se traslada al receptor, que ahora además sostiene el adapter ICE: 0,5→0,7 CPU. La suma total de la fase se mantiene en 4,4 CPU.)*
+
+Fase análisis anual (el tráfico en vivo está detenido): PostgreSQL 1,5 + IceGrid Registry 0,2 + maestro 0,2 + 3 workers × 0,5 + servidor-aplicacion 0,2 = 3,6 CPU; RAM ≈ 6 + 0,5 + 1 + 3 + 1 GB.
+El monolito recibe la misma bolsa total: un contenedor de aplicación con la suma de receptor, consumidor, servidor-aplicacion, IceGrid Registry y nginx (2,3 CPU, 5,6 GB) más PostgreSQL y simulador iguales. En el análisis anual usa un solo hilo.
 
 ## Taxonomía de Flynn y almacenamiento (un diagrama de despliegue por arquitectura)
 **Monolito** (diagrama pequeño):

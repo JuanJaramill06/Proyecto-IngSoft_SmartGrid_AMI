@@ -14,7 +14,7 @@ Repo y estructura, stack, `docker`, y los contratos que los separan: 01 (datagra
 | 04 Monolito | B | A | Flujo síncrono, estado de red, alarmas, consola |
 | 05 Simulador | A | – | Tres tipos de dispositivo, ráfagas, reintentos, semilla |
 | 06 Analítica | A | B | Secuencial en el monolito y base del Master-Worker |
-| 07 Distribuido: receptor, consumidor, RabbitMQ | B | A | Async Queuing, Reliable Messaging (Outbox/Inbox), Thread Pool, Producer-Consumer, DLQ |
+| 07 Distribuido: receptor, consumidor, ICE/IceStorm/IceGrid | B | A | Broker, Async Queuing, Reliable Messaging (Outbox/Inbox), Thread Pool, Producer-Consumer, DLQ (D-20/D-21) |
 | 07 Distribuido: maestro y workers | A | B | Master-Worker + Separable Dependencies |
 | 08 Aplicación P0 (sesión, ingesta, alarmas, SSE, atender, catálogo) | B | A | Observer, MVC, Proxy en código |
 | 08 Aplicación P0 (balance, cargas) | A | – | Endpoints que llaman a la analítica |
@@ -36,9 +36,10 @@ Repo y estructura, stack, `docker`, y los contratos que los separan: 01 (datagra
 | Thread Pool | B |
 | Producer-Consumer | B |
 | Master-Worker + Separable Dependencies | A |
-| (evaluados y descartados) Broker, Fork/Join | A (redacta la justificación) |
+| **Broker (ICE/IceGrid)** | B (ingesta) / A (localización del maestro-analitica) — **implementado, D-20/D-21**, ya no evaluado-y-descartado |
+| (evaluado y descartado) Fork/Join | A (redacta la justificación) |
 
-**Cuidado:** B carga con casi todos los patrones. Para la defensa individual, A debe entender los de B y B el Master-Worker; la revisión cruzada del plan sirve para eso. Si B va justo de tiempo, A toma Observer (SSE por zona) después de terminar el maestro y los workers.
+**Cuidado:** B carga con casi todos los patrones, y ahora también con IceGrid/IceStorm en vez de RabbitMQ (D-20). Para la defensa individual, A debe entender los de B y B el Master-Worker (incluida la localización vía Broker); la revisión cruzada del plan sirve para eso. Si B va justo de tiempo, A toma Observer (SSE por zona) después de terminar el maestro y los workers.
 
 ## Informe (según el plan)
 | Sección | Dueño |

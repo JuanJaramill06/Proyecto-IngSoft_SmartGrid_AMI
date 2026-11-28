@@ -36,6 +36,8 @@ ADMIN, OPERADOR, ANALISTA (los actores Usuario del CUC). Dispositivos (medidores
 
 ## Requisitos
 - RF-31 Contraseñas con hash (BCrypt); sesión con token.
+- RF-31b (QAW-3) Bloqueo de cuenta tras 5 intentos fallidos de login consecutivos; cada intento (éxito o fallo) queda en un log de auditoría con usuario, IP y resultado; al bloquear una cuenta se emite una alerta al ADMIN (SSE o log monitoreable) en <1 min.
+- RF-31c (QAW-3) El estado de un circuito/transformador que ve el operador (mapa y `/api/estado`) solo puede originarse en un datagrama o evento válidamente procesado por el pipeline (receptor→consumidor→estado); ningún endpoint permite inyectar un estado o alarma directamente (ni siquiera ADMIN), evitando estados falsos de "corte" simulados por un cliente.
 - RF-32 Mapa: transformadores con coordenadas coloreados por clase y alarmas activas.
 - RF-33 Cambios en el catálogo de eventos se aplican sin reiniciar.
 - RF-34 Los eventos de cuadrillas se cargan desde `eventos_cuadrillas.csv` a `evento` con origen CUADRILLA.
@@ -51,3 +53,5 @@ ADMIN, OPERADOR, ANALISTA (los actores Usuario del CUC). Dispositivos (medidores
 - AC-08-1 Cada endpoint rechaza roles no autorizados (matriz probada).
 - AC-08-2 Un operador ve una alarma crítica en la UI ≤ objetivo de 09 desde el envío.
 - AC-08-3 Todos los CUC de 11-trazabilidad tienen al menos una prueba que los recorre.
+- AC-08-4 (QAW-3) 100 intentos de login/min contra una cuenta: se rechaza el 100 % de los no autenticados y la cuenta queda bloqueada en el intento 5; el ADMIN recibe la alerta en <1 min.
+- AC-08-5 (QAW-3) Un operador autenticado que pide un circuito fuera de su `asignacion_zona` recibe 403 y la consulta no aparece en su mapa; un intento de `POST /api/eventos` u otro endpoint para forzar un estado de "corte" sin un datagrama real detrás no cambia `estado_red`.
