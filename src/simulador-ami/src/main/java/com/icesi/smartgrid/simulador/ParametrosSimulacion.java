@@ -19,10 +19,14 @@ public record ParametrosSimulacion(
         long semilla,
         String rutaDatasetCsv,
         double pctRedInestable,
-        String idCorrida
+        String idCorrida,
+        int concurrencia
 ) {
 
     public enum Modo { CONTINUO, RAFAGA }
+
+    /** Envios HTTP simultaneos por defecto (pool del {@link Despachador}). */
+    public static final int CONCURRENCIA_POR_DEFECTO = 256;
 
     public ParametrosSimulacion {
         if (tasaMsgPorSegundo <= 0) {
@@ -43,6 +47,17 @@ public record ParametrosSimulacion(
         if (destino == null || destino.isBlank()) {
             throw new IllegalArgumentException("--destino es obligatorio");
         }
+        if (concurrencia <= 0) {
+            throw new IllegalArgumentException("--concurrencia debe ser mayor que 0");
+        }
+    }
+
+    /** Igual que el canonico, con la concurrencia por defecto. */
+    public ParametrosSimulacion(Modo modo, double tasaMsgPorSegundo, int duracionSegundos, double pctCriticos,
+                                int numMedidores, int numMacros, int numTerminales, String destino, long semilla,
+                                String rutaDatasetCsv, double pctRedInestable, String idCorrida) {
+        this(modo, tasaMsgPorSegundo, duracionSegundos, pctCriticos, numMedidores, numMacros, numTerminales,
+                destino, semilla, rutaDatasetCsv, pctRedInestable, idCorrida, CONCURRENCIA_POR_DEFECTO);
     }
 
     /** RF-15: el modo rafaga fija la tasa del QAW-1 (2.500 dg/s), solo varia la duracion. */
@@ -66,7 +81,8 @@ public record ParametrosSimulacion(
                 Long.parseLong(flags.getOrDefault("semilla", "42")),
                 flags.get("dataset"),
                 Double.parseDouble(flags.getOrDefault("red-inestable", "0")),
-                flags.getOrDefault("id-corrida", String.valueOf(System.currentTimeMillis()))
+                flags.getOrDefault("id-corrida", String.valueOf(System.currentTimeMillis())),
+                Integer.parseInt(flags.getOrDefault("concurrencia", String.valueOf(CONCURRENCIA_POR_DEFECTO)))
         );
     }
 

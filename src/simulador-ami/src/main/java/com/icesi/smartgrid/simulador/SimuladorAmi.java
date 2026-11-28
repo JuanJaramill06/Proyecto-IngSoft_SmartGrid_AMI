@@ -42,39 +42,26 @@ public final class SimuladorAmi {
         }
     }
 
-    /** RF-17 (rama dataset): secuencial, un solo hilo, respetando la tasa pedida. */
+    /**
+     * RF-17 (rama dataset): el lector recorre el CSV en orden y cada fila sale en su instante
+     * fijo (inicio + n/tasa); el envio lo hace el {@link Despachador}, igual que en la rama
+     * sintetica, asi la lentitud del servidor no baja la tasa ofrecida.
+     */
     private static ReporteCorrida ejecutarDesdeDataset(ParametrosSimulacion parametros, Emisor emisor,
                                                          EscritorMetricas escritor) {
         long intervaloNanos = ProgramadorTasa.intervaloNanos(parametros.tasaMsgPorSegundo());
-        long enviados = 0;
-        long exitosos = 0;
+        Despachador despachador = new Despachador(emisor, escritor, parametros.concurrencia());
         long inicioNanos = System.nanoTime();
 
         try (LectorDatasetCsv lector = new LectorDatasetCsv(Path.of(parametros.rutaDatasetCsv()))) {
-            while (lector.hasNext()) {
+            for (long n = 0; lector.hasNext() && !Thread.currentThread().isInterrupted(); n++) {
+                Despachador.esperarHasta(inicioNanos + n * intervaloNanos);
                 Datagrama lectura = lector.next();
-                ResultadoEnvio resultado = emisor.enviarDatagrama(lectura);
-                escritor.registrar(resultado);
-                enviados++;
-                if (resultado.exito()) {
-                    exitosos++;
-                }
-                dormir(intervaloNanos);
+                despachador.enviar(lectura, false);
             }
         }
-
-        double tasaReal = ProgramadorTasa.tasaReal(enviados, System.nanoTime() - inicioNanos);
-        return new ReporteCorrida(parametros.tasaMsgPorSegundo(), tasaReal,
-                ProgramadorTasa.dentroDeTolerancia(parametros.tasaMsgPorSegundo(), tasaReal),
-                enviados, exitosos, enviados - exitosos);
-    }
-
-    private static void dormir(long nanos) {
-        try {
-            TimeUnit.NANOSECONDS.sleep(nanos);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
+        return despachador.terminar(parametros.tasaMsgPorSegundo(), OrquestadorSimulacion.ESPERA_FINAL_SEGUNDOS,
+                TimeUnit.SECONDS);
     }
 
     private static void imprimirReporte(ReporteCorrida reporte, Path rutaMetricas) {

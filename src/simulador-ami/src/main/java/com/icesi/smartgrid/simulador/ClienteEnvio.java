@@ -20,6 +20,12 @@ public class ClienteEnvio implements Emisor {
     private static final int HTTP_ACEPTADO = 202;
     private static final int HTTP_INVALIDO = 400;
 
+    /**
+     * Tope por peticion: sin el, un servidor colgado bloquearia para siempre al hilo que
+     * envia. Al vencer cuenta como falla transitoria (se reintenta si corresponde).
+     */
+    static final Duration TIMEOUT_PETICION = Duration.ofSeconds(10);
+
     private final HttpClient http;
     private final URI destinoBase;
     private final RedInestable redInestable;
@@ -81,6 +87,7 @@ public class ClienteEnvio implements Emisor {
     private int enviarUnaVez(String ruta, String cuerpoJson) throws IOException, InterruptedException {
         HttpRequest peticion = HttpRequest.newBuilder(destinoBase.resolve(ruta))
                 .header("Content-Type", "application/json")
+                .timeout(TIMEOUT_PETICION)
                 .POST(HttpRequest.BodyPublishers.ofString(cuerpoJson))
                 .build();
         HttpResponse<Void> respuesta = http.send(peticion, HttpResponse.BodyHandlers.discarding());

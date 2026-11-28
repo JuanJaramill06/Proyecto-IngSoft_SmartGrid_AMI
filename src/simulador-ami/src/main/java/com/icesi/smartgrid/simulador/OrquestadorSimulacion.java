@@ -11,7 +11,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Corre los dispositivos simulados concurrentemente (docs/specs/05-simulador.md: cada
@@ -22,9 +21,14 @@ import java.util.concurrent.atomic.AtomicLong;
  *
  * <p>La tasa pedida (RF-14/15) es la del conjunto completo: se reparte por igual entre los
  * dispositivos, asi que cada uno sostiene {@code tasa / numDispositivos} mensajes por segundo
- * durante {@code duracion} segundos.</p>
+ * durante {@code duracion} segundos. Cada dispositivo envia en instantes fijos desde el inicio
+ * (y desfasado de los demas para no disparar todos a la vez); el envio en si lo hace el
+ * {@link Despachador}, asi que la lentitud del servidor no baja la tasa ofrecida (AC-05-1).</p>
  */
 public class OrquestadorSimulacion {
+
+    /** Margen para que terminen los envios en cola despues de la ultima generacion. */
+    static final long ESPERA_FINAL_SEGUNDOS = 120;
 
     private final List<GeneradorDispositivo> dispositivos;
     private final ParametrosSimulacion parametros;
@@ -48,19 +52,18 @@ public class OrquestadorSimulacion {
         long mensajesPorDispositivo = Math.max(1,
                 ProgramadorTasa.totalMensajesEsperados(tasaPorDispositivo, parametros.duracionSegundos()));
 
-        AtomicLong totalEnviados = new AtomicLong();
-        AtomicLong totalExitosos = new AtomicLong();
-        AtomicLong totalRechazados = new AtomicLong();
-
-        ExecutorService pool = Executors.newFixedThreadPool(dispositivos.size());
+        Despachador despachador = new Despachador(emisor, escritor, parametros.concurrencia());
+        ExecutorService generadores = Executors.newFixedThreadPool(dispositivos.size());
         long inicioNanos = System.nanoTime();
         try {
             List<Future<?>> tareas = new ArrayList<>();
             for (int i = 0; i < dispositivos.size(); i++) {
                 GeneradorDispositivo dispositivo = dispositivos.get(i);
                 int indice = i;
-                tareas.add(pool.submit(() -> correrDispositivo(dispositivo, indice, mensajesPorDispositivo,
-                        intervaloNanos, totalEnviados, totalExitosos, totalRechazados)));
+                // Desfase uniforme: el dispositivo i arranca i/N de su intervalo despues del inicio.
+                long desfaseNanos = intervaloNanos / dispositivos.size() * indice;
+                tareas.add(generadores.submit(() -> correrDispositivo(dispositivo, indice, mensajesPorDispositivo,
+                        inicioNanos + desfaseNanos, intervaloNanos, despachador)));
             }
             for (Future<?> tarea : tareas) {
                 tarea.get();
@@ -70,46 +73,22 @@ public class OrquestadorSimulacion {
         } catch (ExecutionException e) {
             throw new RuntimeException("fallo un dispositivo simulado", e.getCause());
         } finally {
-            pool.shutdown();
+            generadores.shutdown();
         }
-        long duracionNanosReal = System.nanoTime() - inicioNanos;
-
-        double tasaReal = ProgramadorTasa.tasaReal(totalEnviados.get(), duracionNanosReal);
-        return new ReporteCorrida(parametros.tasaMsgPorSegundo(), tasaReal,
-                ProgramadorTasa.dentroDeTolerancia(parametros.tasaMsgPorSegundo(), tasaReal),
-                totalEnviados.get(), totalExitosos.get(), totalRechazados.get());
+        return despachador.terminar(parametros.tasaMsgPorSegundo(), ESPERA_FINAL_SEGUNDOS, TimeUnit.SECONDS);
     }
 
     private void correrDispositivo(GeneradorDispositivo dispositivo, int indice, long mensajesPorDispositivo,
-                                    long intervaloNanos, AtomicLong totalEnviados, AtomicLong totalExitosos,
-                                    AtomicLong totalRechazados) {
+                                    long primerEnvioNanos, long intervaloNanos, Despachador despachador) {
         boolean esTerminal = TipoDispositivo.deducir(dispositivo.meterId()) == TipoDispositivo.TERMINAL_CAMPO;
         InyectorCriticos inyector = new InyectorCriticos(
                 esTerminal ? 1.0 : parametros.pctCriticos(),
                 parametros.semilla() + 1000 + indice);
 
-        for (long n = 0; n < mensajesPorDispositivo; n++) {
-            Datagrama lectura = dispositivo.siguiente(Instant.now());
-            ResultadoEnvio resultado = esTerminal
-                    ? emisor.enviarEventoCampo(inyector.aplicar(lectura), "TERMINAL", null)
-                    : emisor.enviarDatagrama(inyector.aplicar(lectura));
-
-            escritor.registrar(resultado);
-            totalEnviados.incrementAndGet();
-            if (resultado.exito()) {
-                totalExitosos.incrementAndGet();
-            } else {
-                totalRechazados.incrementAndGet();
-            }
-            dormir(intervaloNanos);
-        }
-    }
-
-    private static void dormir(long nanos) {
-        try {
-            TimeUnit.NANOSECONDS.sleep(nanos);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+        for (long n = 0; n < mensajesPorDispositivo && !Thread.currentThread().isInterrupted(); n++) {
+            Despachador.esperarHasta(primerEnvioNanos + n * intervaloNanos);
+            Datagrama lectura = inyector.aplicar(dispositivo.siguiente(Instant.now()));
+            despachador.enviar(lectura, esTerminal);
         }
     }
 }
