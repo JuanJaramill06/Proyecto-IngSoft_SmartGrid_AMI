@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Alarma.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">nucleo</a> &gt; <a href="index.source.html" class="el_package">com.icesi.smartgrid.nucleo.dominio</a> &gt; <span class="el_source">Alarma.java</span></div><h1>Alarma.java</h1><pre class="source lang-java linenums">package com.icesi.smartgrid.nucleo.dominio;
+
+import java.time.Instant;
+
+/**
+ * Alarma generada por un evento critico (docs/specs/03-base-de-datos.md, tabla {@code alarma};
+ * CUC &quot;Registrar alarma&quot; / &quot;Atender alarma&quot;). {@code atendidaPor} solo tiene valor cuando el
+ * estado es {@link EstadoAlarma#ATENDIDA}.
+ */
+public record Alarma(
+        String meterId,
+        String transformerId,
+        Instant timestamp,
+        String eventCode,
+        EstadoAlarma estado,
+        String atendidaPor
+) {
+
+<span class="fc" id="L19">    public Alarma {</span>
+<span class="pc bpc" id="L20" title="5 of 10 branches missed.">        if (meterId == null || transformerId == null || timestamp == null || eventCode == null || estado == null) {</span>
+<span class="nc" id="L21">            throw new IllegalArgumentException(&quot;meterId, transformerId, timestamp, eventCode y estado son obligatorios&quot;);</span>
+        }
+<span class="fc bfc" id="L23" title="All 4 branches covered.">        if (estado == EstadoAlarma.ATENDIDA &amp;&amp; atendidaPor == null) {</span>
+<span class="fc" id="L24">            throw new IllegalArgumentException(&quot;una alarma ATENDIDA debe tener atendidaPor&quot;);</span>
+        }
+<span class="fc bfc" id="L26" title="All 4 branches covered.">        if (estado == EstadoAlarma.NUEVA &amp;&amp; atendidaPor != null) {</span>
+<span class="fc" id="L27">            throw new IllegalArgumentException(&quot;una alarma NUEVA no debe tener atendidaPor&quot;);</span>
+        }
+<span class="fc" id="L29">    }</span>
+
+    /** Alarma recien generada por un evento critico, antes de que un operador la atienda. */
+    public static Alarma nueva(String meterId, String transformerId, Instant timestamp, String eventCode) {
+<span class="fc" id="L33">        return new Alarma(meterId, transformerId, timestamp, eventCode, EstadoAlarma.NUEVA, null);</span>
+    }
+
+    /** CUC &quot;Atender alarma&quot;: devuelve una copia atendida por el usuario dado. */
+    public Alarma atender(String usuario) {
+<span class="fc bfc" id="L38" title="All 2 branches covered.">        if (usuario == null) {</span>
+<span class="fc" id="L39">            throw new IllegalArgumentException(&quot;usuario es obligatorio para atender la alarma&quot;);</span>
+        }
+<span class="fc" id="L41">        return new Alarma(meterId, transformerId, timestamp, eventCode, EstadoAlarma.ATENDIDA, usuario);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

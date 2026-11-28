@@ -1,0 +1,11 @@
+com/icesi/smartgrid/nucleo/dominio/EventoTest.class
+com/icesi/smartgrid/nucleo/dominio/TipoDispositivoTest.class
+com/icesi/smartgrid/nucleo/dominio/ValidadorTest.class
+com/icesi/smartgrid/nucleo/dominio/DatagramaTest.class
+com/icesi/smartgrid/nucleo/dominio/ClaseRiesgoTest.class
+com/icesi/smartgrid/nucleo/dominio/CircuitoTransformadorMedidorTest.class
+com/icesi/smartgrid/nucleo/dominio/TopologiaEnMemoriaTest.class
+com/icesi/smartgrid/nucleo/analitica/CalculadorBalanceTest.class
+com/icesi/smartgrid/nucleo/dominio/AlarmaTest.class
+com/icesi/smartgrid/nucleo/dominio/ResultadoBalanceTest.class
+com/icesi/smartgrid/nucleo/dominio/CatalogoEventosTest.class

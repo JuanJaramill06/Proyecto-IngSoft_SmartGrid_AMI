@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>TopologiaEnMemoria.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">nucleo</a> &gt; <a href="index.source.html" class="el_package">com.icesi.smartgrid.nucleo.dominio</a> &gt; <span class="el_source">TopologiaEnMemoria.java</span></div><h1>TopologiaEnMemoria.java</h1><pre class="source lang-java linenums">package com.icesi.smartgrid.nucleo.dominio;
+
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Topologia de la red cargada en memoria desde la base de datos (CUC &quot;Cargar listado red&quot;,
+ * RF-09 en docs/specs/03-base-de-datos.md). Sin acceso a BD por mensaje (RF-01b): se construye
+ * una vez al arrancar y se consulta en memoria por cada datagrama.
+ */
+public final class TopologiaEnMemoria implements Topologia {
+
+    private final Map&lt;String, Circuito&gt; circuitosPorId;
+    private final Map&lt;String, Transformador&gt; transformadoresPorId;
+    private final Map&lt;String, Medidor&gt; medidoresPorId;
+
+    public TopologiaEnMemoria(Collection&lt;Circuito&gt; circuitos, Collection&lt;Transformador&gt; transformadores,
+<span class="fc" id="L20">                               Collection&lt;Medidor&gt; medidores) {</span>
+<span class="pc bpc" id="L21" title="2 of 6 branches missed.">        if (circuitos == null || transformadores == null || medidores == null) {</span>
+<span class="fc" id="L22">            throw new IllegalArgumentException(&quot;circuitos, transformadores y medidores son obligatorios&quot;);</span>
+        }
+<span class="fc" id="L24">        this.circuitosPorId = indexarPor(circuitos, Circuito::id);</span>
+<span class="fc" id="L25">        this.transformadoresPorId = indexarPor(transformadores, Transformador::id);</span>
+<span class="fc" id="L26">        this.medidoresPorId = indexarPor(medidores, Medidor::id);</span>
+<span class="fc" id="L27">    }</span>
+
+    private static &lt;T&gt; Map&lt;String, T&gt; indexarPor(Collection&lt;T&gt; elementos, java.util.function.Function&lt;T, String&gt; clave) {
+<span class="fc" id="L30">        Map&lt;String, T&gt; indice = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L31" title="All 2 branches covered.">        for (T elemento : elementos) {</span>
+<span class="fc" id="L32">            indice.put(clave.apply(elemento), elemento);</span>
+<span class="fc" id="L33">        }</span>
+<span class="fc" id="L34">        return indice;</span>
+    }
+
+    public static TopologiaEnMemoria vacia() {
+<span class="fc" id="L38">        return new TopologiaEnMemoria(java.util.List.of(), java.util.List.of(), java.util.List.of());</span>
+    }
+
+    @Override
+    public boolean existeTransformador(String transformerId) {
+<span class="fc" id="L43">        return transformadoresPorId.containsKey(transformerId);</span>
+    }
+
+    public Optional&lt;Transformador&gt; transformador(String transformerId) {
+<span class="fc" id="L47">        return Optional.ofNullable(transformadoresPorId.get(transformerId));</span>
+    }
+
+    public Optional&lt;Circuito&gt; circuito(String circuitoId) {
+<span class="fc" id="L51">        return Optional.ofNullable(circuitosPorId.get(circuitoId));</span>
+    }
+
+    public Optional&lt;Medidor&gt; medidor(String meterId) {
+<span class="fc" id="L55">        return Optional.ofNullable(medidoresPorId.get(meterId));</span>
+    }
+
+    /** RF-01b: circuito al que pertenece un transformador, para enriquecer el datagrama. */
+    public Optional&lt;String&gt; circuitoDelTransformador(String transformerId) {
+<span class="fc" id="L60">        return transformador(transformerId).map(Transformador::circuitoId);</span>
+    }
+
+    /** RF-01b: zona del transformador (la misma de su circuito, ver 03 §circuito/transformador). */
+    public Optional&lt;String&gt; zonaDelTransformador(String transformerId) {
+<span class="fc" id="L65">        return transformador(transformerId).map(Transformador::zona);</span>
+    }
+
+    public int totalTransformadores() {
+<span class="fc" id="L69">        return transformadoresPorId.size();</span>
+    }
+
+    public int totalMedidores() {
+<span class="fc" id="L73">        return medidoresPorId.size();</span>
+    }
+
+    public int totalCircuitos() {
+<span class="fc" id="L77">        return circuitosPorId.size();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

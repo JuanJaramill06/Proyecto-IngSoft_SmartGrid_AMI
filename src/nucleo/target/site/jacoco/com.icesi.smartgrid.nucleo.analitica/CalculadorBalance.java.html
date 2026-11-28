@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CalculadorBalance.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">nucleo</a> &gt; <a href="index.source.html" class="el_package">com.icesi.smartgrid.nucleo.analitica</a> &gt; <span class="el_source">CalculadorBalance.java</span></div><h1>CalculadorBalance.java</h1><pre class="source lang-java linenums">package com.icesi.smartgrid.nucleo.analitica;
+
+import com.icesi.smartgrid.nucleo.dominio.ClaseRiesgo;
+import com.icesi.smartgrid.nucleo.dominio.ResultadoBalance;
+import com.icesi.smartgrid.nucleo.dominio.ResultadoBalanceCircuito;
+
+import java.util.Collection;
+import java.util.List;
+
+/**
+ * Balance de energia mensual (docs/specs/06-analitica.md, D-07/D-08/D-13). Puro: sin I/O,
+ * sin Spring (RNF-08); recibe las lecturas ya leidas por el llamador (monolito secuencial o
+ * Master-Worker en el distribuido, ver 07 §9) y calcula sobre ellas.
+ */
+<span class="fc" id="L15">public final class CalculadorBalance {</span>
+
+    /** D-07: energia del mes = max - min de cumulative_kwh entre las lecturas dadas. */
+    public double energiaMensual(Collection&lt;Double&gt; lecturasCumulativeKwh) {
+<span class="fc bfc" id="L19" title="All 4 branches covered.">        if (lecturasCumulativeKwh == null || lecturasCumulativeKwh.isEmpty()) {</span>
+<span class="fc" id="L20">            throw new IllegalArgumentException(&quot;se necesita al menos una lectura para calcular la energia del mes&quot;);</span>
+        }
+<span class="fc" id="L22">        double max = Double.NEGATIVE_INFINITY;</span>
+<span class="fc" id="L23">        double min = Double.POSITIVE_INFINITY;</span>
+<span class="fc bfc" id="L24" title="All 2 branches covered.">        for (double valor : lecturasCumulativeKwh) {</span>
+<span class="fc" id="L25">            max = Math.max(max, valor);</span>
+<span class="fc" id="L26">            min = Math.min(min, valor);</span>
+<span class="fc" id="L27">        }</span>
+<span class="fc" id="L28">        return max - min;</span>
+    }
+
+    /** CUC &quot;Obtener energia inyectada por mes&quot;: energia mensual del macromedidor del transformador. */
+    public double energiaInyectada(Collection&lt;Double&gt; lecturasMacro) {
+<span class="fc" id="L33">        return energiaMensual(lecturasMacro);</span>
+    }
+
+    /** CUC &quot;Sumar energia consumida por mes&quot;: suma de la energia mensual de cada medidor del transformador. */
+    public double energiaConsumida(Collection&lt;Collection&lt;Double&gt;&gt; lecturasPorMedidor) {
+<span class="pc bpc" id="L38" title="1 of 2 branches missed.">        if (lecturasPorMedidor == null) {</span>
+<span class="nc" id="L39">            throw new IllegalArgumentException(&quot;lecturasPorMedidor es obligatorio&quot;);</span>
+        }
+<span class="fc" id="L41">        double total = 0;</span>
+<span class="fc bfc" id="L42" title="All 2 branches covered.">        for (Collection&lt;Double&gt; lecturasDeUnMedidor : lecturasPorMedidor) {</span>
+<span class="fc" id="L43">            total += energiaMensual(lecturasDeUnMedidor);</span>
+<span class="fc" id="L44">        }</span>
+<span class="fc" id="L45">        return total;</span>
+    }
+
+    /**
+     * CUC &quot;Calcular balance de energia&quot; + &quot;Calcular porcentaje de perdidas no tecnicas&quot;:
+     * perdida % = (macro - medidores) / macro * 100; clase segun D-08.
+     * Si el macro no inyecto nada en el mes (energiaMacro == 0), la perdida % se reporta como 0
+     * (NORMAL) para no dividir por cero; es un mes sin datos utiles, no un hallazgo de riesgo.
+     */
+    public ResultadoBalance balance(String transformerId, int mes,
+                                     Collection&lt;Double&gt; lecturasMacro,
+                                     Collection&lt;Collection&lt;Double&gt;&gt; lecturasPorMedidor) {
+<span class="fc" id="L57">        double energiaMacro = energiaInyectada(lecturasMacro);</span>
+<span class="fc" id="L58">        double energiaMedidores = energiaConsumida(lecturasPorMedidor);</span>
+<span class="fc" id="L59">        double perdidaKwh = energiaMacro - energiaMedidores;</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">        double perdidaPct = energiaMacro == 0 ? 0 : (perdidaKwh / energiaMacro) * 100;</span>
+<span class="fc" id="L61">        ClaseRiesgo clase = ClaseRiesgo.clasificar(perdidaPct);</span>
+
+<span class="fc" id="L63">        return new ResultadoBalance(transformerId, mes, energiaMacro, energiaMedidores, perdidaKwh, perdidaPct, clase);</span>
+    }
+
+    /**
+     * CUC &quot;Consolidar por circuito&quot;: suma los {@link ResultadoBalance} de los transformadores
+     * del circuito en el mismo mes y reclasifica con el porcentaje de perdida consolidado.
+     */
+    public ResultadoBalanceCircuito consolidarCircuito(String circuitoId, int mes,
+                                                        Collection&lt;ResultadoBalance&gt; resultadosTransformadores) {
+<span class="pc bpc" id="L72" title="1 of 4 branches missed.">        if (resultadosTransformadores == null || resultadosTransformadores.isEmpty()) {</span>
+<span class="fc" id="L73">            throw new IllegalArgumentException(&quot;se necesita al menos un resultado de transformador para consolidar&quot;);</span>
+        }
+<span class="fc" id="L75">        double energiaMacro = 0;</span>
+<span class="fc" id="L76">        double energiaMedidores = 0;</span>
+<span class="fc bfc" id="L77" title="All 2 branches covered.">        for (ResultadoBalance resultado : resultadosTransformadores) {</span>
+<span class="fc bfc" id="L78" title="All 2 branches covered.">            if (resultado.mes() != mes) {</span>
+<span class="fc" id="L79">                throw new IllegalArgumentException(</span>
+                        &quot;todos los resultados a consolidar deben ser del mismo mes (&quot; + mes + &quot;): &quot; + resultado);
+            }
+<span class="fc" id="L82">            energiaMacro += resultado.energiaMacroKwh();</span>
+<span class="fc" id="L83">            energiaMedidores += resultado.energiaMedidoresKwh();</span>
+<span class="fc" id="L84">        }</span>
+<span class="fc" id="L85">        double perdidaKwh = energiaMacro - energiaMedidores;</span>
+<span class="pc bpc" id="L86" title="1 of 2 branches missed.">        double perdidaPct = energiaMacro == 0 ? 0 : (perdidaKwh / energiaMacro) * 100;</span>
+<span class="fc" id="L87">        ClaseRiesgo clase = ClaseRiesgo.clasificar(perdidaPct);</span>
+
+<span class="fc" id="L89">        return new ResultadoBalanceCircuito(circuitoId, mes, energiaMacro, energiaMedidores, perdidaKwh, perdidaPct, clase);</span>
+    }
+
+    /**
+     * D-13: critico continuo si hay una racha de 3 o mas meses consecutivos en ALTO_RIESGO
+     * dentro de la lista ordenada (una clase por mes, en orden).
+     */
+    public boolean esCriticoContinuo(List&lt;ClaseRiesgo&gt; clasesPorMesEnOrden) {
+<span class="pc bpc" id="L97" title="1 of 2 branches missed.">        if (clasesPorMesEnOrden == null) {</span>
+<span class="nc" id="L98">            throw new IllegalArgumentException(&quot;clasesPorMesEnOrden es obligatorio&quot;);</span>
+        }
+<span class="fc" id="L100">        int racha = 0;</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">        for (ClaseRiesgo clase : clasesPorMesEnOrden) {</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">            racha = clase == ClaseRiesgo.ALTO_RIESGO ? racha + 1 : 0;</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">            if (racha &gt;= 3) {</span>
+<span class="fc" id="L104">                return true;</span>
+            }
+<span class="fc" id="L106">        }</span>
+<span class="fc" id="L107">        return false;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>
