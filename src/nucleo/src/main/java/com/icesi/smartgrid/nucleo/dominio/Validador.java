@@ -9,27 +9,29 @@ import java.util.regex.Pattern;
 
 /**
  * Validador del contrato R12 (docs/specs/01-contrato-datagrama.md, RF-01).
- * Este commit cubre meter_id, transformer_id y timestamp; voltage_rms, active_power,
- * cumulative_kwh y event_code se agregan en el commit siguiente de esta misma tarea.
  */
 public final class Validador {
 
     private static final Pattern TRANSFORMER_ID = Pattern.compile("^T-\\d{3}$");
     private static final Duration TOLERANCIA_FUTURO = Duration.ofMinutes(5);
+    private static final double VOLTAGE_RMS_MIN = 0;
+    private static final double VOLTAGE_RMS_MAX = 400;
 
     private final Topologia topologia;
+    private final CatalogoEventos catalogo;
     private final Supplier<Instant> reloj;
 
-    public Validador(Topologia topologia) {
-        this(topologia, Instant::now);
+    public Validador(Topologia topologia, CatalogoEventos catalogo) {
+        this(topologia, catalogo, Instant::now);
     }
 
     /** Constructor para pruebas: permite fijar el reloj y hacer determinista la regla de timestamp futuro. */
-    public Validador(Topologia topologia, Supplier<Instant> reloj) {
-        if (topologia == null || reloj == null) {
-            throw new IllegalArgumentException("topologia y reloj son obligatorios");
+    public Validador(Topologia topologia, CatalogoEventos catalogo, Supplier<Instant> reloj) {
+        if (topologia == null || catalogo == null || reloj == null) {
+            throw new IllegalArgumentException("topologia, catalogo y reloj son obligatorios");
         }
         this.topologia = topologia;
+        this.catalogo = catalogo;
         this.reloj = reloj;
     }
 
@@ -39,7 +41,16 @@ public final class Validador {
         validarMeterId(datagrama, errores);
         validarTransformerId(datagrama, errores);
         validarTimestamp(datagrama, errores);
+        validarVoltageRms(datagrama, errores);
+        validarActivePower(datagrama, errores);
+        validarCumulativeKwh(datagrama, errores);
+        validarEventCode(datagrama, errores);
         return errores;
+    }
+
+    /** RF-03: clasificacion critico/no critico segun el catalogo vigente (AC-01-3). */
+    public boolean esCritico(Datagrama datagrama) {
+        return catalogo.esCritico(datagrama.eventCode());
     }
 
     private void validarMeterId(Datagrama datagrama, List<String> errores) {
@@ -67,6 +78,37 @@ public final class Validador {
         }
         if (timestamp.isAfter(reloj.get().plus(TOLERANCIA_FUTURO))) {
             errores.add("timestamp en el futuro (mas de 5 min): " + timestamp);
+        }
+    }
+
+    private void validarVoltageRms(Datagrama datagrama, List<String> errores) {
+        double voltaje = datagrama.voltageRms();
+        if (voltaje < VOLTAGE_RMS_MIN || voltaje > VOLTAGE_RMS_MAX) {
+            errores.add("voltage_rms fuera de rango [0,400]: " + voltaje);
+        }
+    }
+
+    private void validarActivePower(Datagrama datagrama, List<String> errores) {
+        if (datagrama.activePower() < 0) {
+            errores.add("active_power negativo: " + datagrama.activePower());
+        }
+    }
+
+    /** Una secuencia decreciente de cumulative_kwh no se rechaza aqui: el analisis la reporta como anomalia. */
+    private void validarCumulativeKwh(Datagrama datagrama, List<String> errores) {
+        if (datagrama.cumulativeKwh() < 0) {
+            errores.add("cumulative_kwh negativo: " + datagrama.cumulativeKwh());
+        }
+    }
+
+    private void validarEventCode(Datagrama datagrama, List<String> errores) {
+        String eventCode = datagrama.eventCode();
+        if (!catalogo.esValido(eventCode)) {
+            errores.add("event_code fuera del catalogo vigente: " + eventCode);
+            return;
+        }
+        if (CatalogoEventos.OVERLOAD.equals(eventCode) && datagrama.tipoDispositivo() != TipoDispositivo.MACROMEDIDOR) {
+            errores.add("event_code OVERLOAD solo es valido para macromedidores: " + datagrama.meterId());
         }
     }
 }

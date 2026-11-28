@@ -17,7 +17,7 @@ class ValidadorTest {
     private static final Topologia TOPOLOGIA_T101 = id -> id.equals("T-101");
 
     private Validador validador() {
-        return new Validador(TOPOLOGIA_T101, () -> AHORA);
+        return new Validador(TOPOLOGIA_T101, CatalogoEventos.porDefecto(), () -> AHORA);
     }
 
     private Datagrama datagramaValido() {
@@ -87,5 +87,79 @@ class ValidadorTest {
         assertTrue(errores.stream().anyMatch(e -> e.contains("meter_id")));
         assertTrue(errores.stream().anyMatch(e -> e.contains("transformer_id")));
         assertTrue(errores.stream().anyMatch(e -> e.contains("timestamp")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {-0.1, 400.1, 500})
+    void voltageRmsFueraDeRangoSeRechaza(double voltaje) {
+        Datagrama datagrama = Datagrama.deContrato("SM-0001", "T-101", AHORA, voltaje, 0.863, 4411.13, CatalogoEventos.NORMAL);
+        List<String> errores = validador().validar(datagrama);
+        assertEquals(1, errores.size());
+        assertTrue(errores.get(0).contains("voltage_rms"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {0, 400})
+    void voltageRmsEnLosLimitesSeAcepta(double voltaje) {
+        Datagrama datagrama = Datagrama.deContrato("SM-0001", "T-101", AHORA, voltaje, 0.863, 4411.13, CatalogoEventos.NORMAL);
+        assertTrue(validador().validar(datagrama).isEmpty());
+    }
+
+    @Test
+    void activePowerNegativoSeRechaza() {
+        Datagrama datagrama = Datagrama.deContrato("SM-0001", "T-101", AHORA, 119.6, -0.1, 4411.13, CatalogoEventos.NORMAL);
+        List<String> errores = validador().validar(datagrama);
+        assertEquals(1, errores.size());
+        assertTrue(errores.get(0).contains("active_power"));
+    }
+
+    @Test
+    void cumulativeKwhNegativoSeRechaza() {
+        Datagrama datagrama = Datagrama.deContrato("SM-0001", "T-101", AHORA, 119.6, 0.863, -1, CatalogoEventos.NORMAL);
+        List<String> errores = validador().validar(datagrama);
+        assertEquals(1, errores.size());
+        assertTrue(errores.get(0).contains("cumulative_kwh"));
+    }
+
+    @Test
+    void cumulativeKwhDecrecienteNoSeRechaza() {
+        Datagrama datagrama = Datagrama.deContrato("SM-0001", "T-101", AHORA, 119.6, 0.863, 10.0, CatalogoEventos.NORMAL);
+        assertTrue(validador().validar(datagrama).isEmpty());
+    }
+
+    @Test
+    void eventCodeFueraDelCatalogoSeRechaza() {
+        Datagrama datagrama = Datagrama.deContrato("SM-0001", "T-101", AHORA, 119.6, 0.863, 4411.13, "CODIGO_INEXISTENTE");
+        List<String> errores = validador().validar(datagrama);
+        assertEquals(1, errores.size());
+        assertTrue(errores.get(0).contains("event_code"));
+    }
+
+    @Test
+    void overloadEnUnSmartMeterSeRechaza() {
+        Datagrama datagrama = Datagrama.deContrato("SM-0001", "T-101", AHORA, 119.6, 0.863, 4411.13, CatalogoEventos.OVERLOAD);
+        List<String> errores = validador().validar(datagrama);
+        assertEquals(1, errores.size());
+        assertTrue(errores.get(0).contains("OVERLOAD"));
+    }
+
+    @Test
+    void overloadEnUnMacromedidorSeAcepta() {
+        Datagrama datagrama = Datagrama.deContrato("MACRO-T-001", "T-101", AHORA, 119.6, 0.863, 4411.13, CatalogoEventos.OVERLOAD);
+        assertTrue(validador().validar(datagrama).isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"LAST_GASP", "TAMPER_ALARM", "OVERLOAD"})
+    void esCriticoClasificaLosEventosCriticos(String eventCode) {
+        Datagrama datagrama = Datagrama.deContrato("MACRO-T-001", "T-101", AHORA, 119.6, 0.863, 4411.13, eventCode);
+        assertTrue(validador().esCritico(datagrama));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"NORMAL", "VOLTAGE_SAG"})
+    void esCriticoNoClasificaLosEventosNoCriticos(String eventCode) {
+        Datagrama datagrama = Datagrama.deContrato("SM-0001", "T-101", AHORA, 119.6, 0.863, 4411.13, eventCode);
+        assertTrue(!validador().esCritico(datagrama));
     }
 }
