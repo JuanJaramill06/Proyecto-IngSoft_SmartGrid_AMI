@@ -18,6 +18,9 @@ El jar ejecutable queda en `src/monolito-base/target/monolito-base.jar`.
 
 ## Ejecutar
 
+> **En el PC del laboratorio se usa Docker Compose:** ver [despliegue/monolito/README.md](../../despliegue/monolito/README.md)
+> (`arrancar.sh`, `cargar-red.sh`, `humo.sh`). Lo de abajo sirve para correr el jar a mano.
+
 Toda la configuración entra por variables de entorno (RNF-02). La clave de la base **no tiene valor por defecto**.
 
 | Variable | Por defecto | Para qué |
