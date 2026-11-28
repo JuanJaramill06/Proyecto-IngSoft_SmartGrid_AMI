@@ -74,9 +74,12 @@ public final class ServidorConsumidor {
         ObjectAdapter adapter = ice.createObjectAdapter("ConsumidorAdapter");
         adapter.add(new ConsumidorCriticosIce(new ControlIdempotencia(persistencia)),
                 Util.stringToIdentity(ConsumidorCriticosIce.IDENTIDAD));
-        ObjectPrx suscriptor = adapter.add(new ExtractorDatagrama(bufer::producir, indice, total),
-                Util.stringToIdentity("consumidor-lecturas-" + indice));
+        com.zeroc.Ice.Identity id = Util.stringToIdentity("consumidor-lecturas-" + indice);
+        adapter.add(new ExtractorDatagrama(bufer::producir, indice, total), id);
         adapter.activate();
+        // Proxy DIRECTO: el adapter esta en ReplicaConsumidores, y un proxy indirecto dejaria que
+        // IceGrid entregue las lecturas de esta replica a la otra (que no tiene este objeto).
+        ObjectPrx suscriptor = adapter.createDirectProxy(id);
 
         suscribir(EntregaIceStorm.topico(topicos, EntregaIceStorm.TOPICO_LECTURAS), suscriptor);
         LOG.log(System.Logger.Level.INFO, "consumidor-datagramas {0}/{1} listo", indice, total);

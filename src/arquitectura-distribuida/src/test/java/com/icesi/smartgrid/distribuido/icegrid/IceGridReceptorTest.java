@@ -22,11 +22,13 @@ import java.sql.ResultSet;
 import java.sql.Statement;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
@@ -67,6 +69,9 @@ class IceGridReceptorTest {
             s.execute("INSERT INTO circuito VALUES ('MT-01','Norte','Comuna 2')");
             s.execute("INSERT INTO transformador VALUES ('T-101','S01','MT-01',3.46,-76.51,'Comuna 2')");
             s.execute("INSERT INTO medidor VALUES ('MACRO-T-101','T-101',TRUE), ('SM-0001','T-101',FALSE)");
+            // Medidores de las pruebas de AC: SM-1xxx (rafaga de lecturas) y SM-2xxx (criticos).
+            s.execute("INSERT INTO medidor SELECT 'SM-' || i, 'T-101', FALSE FROM generate_series(1000, 1099) i");
+            s.execute("INSERT INTO medidor SELECT 'SM-' || i, 'T-101', FALSE FROM generate_series(2000, 2029) i");
         }
 
         int puertoRegistro = puertoLibre();
@@ -201,6 +206,73 @@ class IceGridReceptorTest {
         esperar(() -> "CONFIRMADO".equals(texto("SELECT estado FROM outbox_critico WHERE event_code = 'LAST_GASP'"))
                 && "1".equals(texto("SELECT count(*) FROM alarma WHERE event_code = 'LAST_GASP'")),
                 60, "el critico debio llegar al consumidor y quedar como alarma");
+    }
+
+    /** AC-07-1: bajo rafaga, TODO lo que el receptor acepto (202) termina persistido en lectura. */
+    @Test
+    void ac07_1_todoLoAceptadoBajoRafagaQuedaPersistido() throws Exception {
+        ServicioIngestaPrx receptor = receptorSinCacheDeConexion();
+        // Listo = el receptor acepta Y un consumidor ya persistio (suscripcion hecha; At-Most-Once
+        // descarta lo publicado sin suscriptor).
+        esperar(() -> receptor.enviarDatagrama("clave-sm", datagrama("SM-0001", "NORMAL", Instant.now())).codigo == 202
+                && Integer.parseInt(texto("SELECT count(*) FROM lectura WHERE meter_id = 'SM-0001'")) > 0,
+                90, "receptor y consumidores no quedaron listos");
+        Thread.sleep(3000);   // las dos replicas del consumidor suscritas
+
+        Instant base = Instant.now().truncatedTo(ChronoUnit.SECONDS).minusSeconds(600);
+        List<CompletableFuture<Respuesta>> envios = new ArrayList<>();
+        for (int k = 0; k < 10; k++) {
+            for (int m = 1000; m < 1100; m++) {
+                envios.add(receptor.enviarDatagramaAsync("clave-sm", datagrama("SM-" + m, "NORMAL", base.plusSeconds(k))));
+            }
+        }
+        long aceptadas = 0;
+        for (CompletableFuture<Respuesta> e : envios) {
+            int codigo = e.get(30, TimeUnit.SECONDS).codigo;
+            assertTrue(codigo == 202 || codigo == 503, "respuesta inesperada " + codigo);
+            aceptadas += codigo == 202 ? 1 : 0;
+        }
+        long total = aceptadas;
+        assertTrue(total > 0, "ninguna lectura fue aceptada");
+        String cuenta = "SELECT count(*) FROM lectura WHERE meter_id BETWEEN 'SM-1000' AND 'SM-1099'";
+        try {
+            esperar(() -> Long.parseLong(texto(cuenta)) == total, 60, total + " aceptadas debian quedar persistidas");
+        } catch (AssertionError e) {
+            throw new AssertionError("persistidas " + texto(cuenta) + " de " + total + "; medidores con lectura "
+                    + texto("SELECT count(DISTINCT meter_id) FROM lectura WHERE meter_id BETWEEN 'SM-1000' AND 'SM-1099'")
+                    + "\n" + e.getMessage(), e);
+        }
+        Thread.sleep(2000);   // y ninguna se escribe dos veces
+        assertEquals(total, Long.parseLong(texto(cuenta)));
+    }
+
+    /** AC-07-2 / AC-13-6: con un consumidor caido 10 s, ningun critico se pierde ni se duplica. */
+    @Test
+    void ac07_2_conUnConsumidorCaidoNingunCriticoSePierdeNiSeDuplica() throws Exception {
+        ServicioIngestaPrx receptor = receptorSinCacheDeConexion();
+        esperar(() -> receptor.enviarDatagrama("clave-sm", datagrama("SM-0001", "NORMAL", Instant.now())).codigo == 202,
+                90, "el receptor no quedo listo");
+        Path parar = dir.resolve("parar-consumidor.txt");
+        Files.writeString(parar, "server disable consumidor-0\nserver stop consumidor-0\n");
+        admin(parar);
+
+        Instant ts = Instant.now().truncatedTo(ChronoUnit.SECONDS).minusSeconds(300);
+        long inicio = System.currentTimeMillis();
+        for (int m = 2000; m < 2030; m++) {
+            Respuesta r = receptor.enviarDatagrama("clave-sm", datagrama("SM-" + m, "TAMPER_ALARM", ts));
+            assertEquals(202, r.codigo);
+            assertTrue(r.critico);
+        }
+        Thread.sleep(Math.max(0, 10_000 - (System.currentTimeMillis() - inicio)));   // caido ~10 s
+        Path volver = dir.resolve("volver-consumidor.txt");
+        Files.writeString(volver, "server enable consumidor-0\nserver start consumidor-0\n");
+        admin(volver);
+
+        esperar(() -> "30".equals(texto("SELECT count(*) FROM outbox_critico WHERE event_code = 'TAMPER_ALARM'"
+                        + " AND estado = 'CONFIRMADO'")), 90, "los 30 criticos debian quedar CONFIRMADOS");
+        assertEquals("30", texto("SELECT count(*) FROM alarma WHERE event_code = 'TAMPER_ALARM'"), "ninguno perdido");
+        assertEquals("30", texto("SELECT count(DISTINCT meter_id) FROM alarma WHERE event_code = 'TAMPER_ALARM'"),
+                "ninguno duplicado");
     }
 
     // ------------------------------------------------------------------ utilidades
