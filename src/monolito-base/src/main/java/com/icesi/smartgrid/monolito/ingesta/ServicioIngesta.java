@@ -16,6 +16,8 @@ import com.icesi.smartgrid.nucleo.persistencia.RepositorioEventos;
 import com.icesi.smartgrid.nucleo.persistencia.RepositorioLecturas;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
@@ -44,6 +46,8 @@ import java.util.Optional;
  */
 @Service
 public class ServicioIngesta {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ServicioIngesta.class);
 
     /** Lo que se le responde al dispositivo con el 202 (JSON: nuevo, critico, alarma_id). */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
@@ -98,7 +102,7 @@ public class ServicioIngesta {
             return new ResultadoTransaccion(true, critico ? registrarAlarma(enriquecido) : Optional.empty());
         });
 
-        resultado.alarma().ifPresent(a -> publicador.publishEvent(new AlarmaRegistradaEvento(a)));
+        resultado.alarma().ifPresent(this::avisar);
         return new ResultadoIngesta(resultado.nuevo(), critico, resultado.alarma().map(AlarmaRegistrada::id).orElse(null));
     }
 
@@ -133,11 +137,25 @@ public class ServicioIngesta {
             return critico ? registrarAlarma(enriquecido) : Optional.<AlarmaRegistrada>empty();
         });
 
-        alarma.ifPresent(a -> publicador.publishEvent(new AlarmaRegistradaEvento(a)));
+        alarma.ifPresent(this::avisar);
         return new ResultadoIngesta(true, critico, alarma.map(AlarmaRegistrada::id).orElse(null));
     }
 
     // ------------------------------------------------------------------ pasos del flujo
+
+    /**
+     * Avisa la alarma nueva (Observer, RF-11). Ocurre DESPUES de confirmar la transaccion: si
+     * el aviso falla, la alarma ya esta guardada y el dispositivo debe recibir su 202 igual
+     * (un 503 lo haria reintentar algo que ya se proceso). Los operadores la ven por
+     * GET /api/alarmas aunque no les llegue por SSE.
+     */
+    private void avisar(AlarmaRegistrada alarma) {
+        try {
+            publicador.publishEvent(new AlarmaRegistradaEvento(alarma));
+        } catch (RuntimeException e) {
+            LOG.warn("la alarma {} quedo guardada pero no se pudo avisar por SSE: {}", alarma.id(), e.getMessage());
+        }
+    }
 
     private record ResultadoTransaccion(boolean nuevo, Optional<AlarmaRegistrada> alarma) {
     }
