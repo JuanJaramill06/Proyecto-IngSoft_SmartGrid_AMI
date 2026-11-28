@@ -15,7 +15,7 @@ import java.time.Instant;
  * hasta recibir 202 (RF-19d, primer salto de Reliable Messaging): un 400 es un rechazo
  * definitivo del contrato y no se reintenta; un 503 (saturado) o una falla de red si.
  */
-public class ClienteEnvio {
+public class ClienteEnvio implements Emisor {
 
     private static final int HTTP_ACEPTADO = 202;
     private static final int HTTP_INVALIDO = 400;
@@ -39,11 +39,13 @@ public class ClienteEnvio {
     }
 
     /** CUC "Transmitir telemetria": medidores y macromedidores. */
+    @Override
     public ResultadoEnvio enviarDatagrama(Datagrama datagrama) {
         return enviarConReintentos("/api/datagramas", JsonContrato.deDatagrama(datagrama), datagrama.meterId());
     }
 
     /** CUC "Registrar evento" desde una terminal de campo (RF-19b). */
+    @Override
     public ResultadoEnvio enviarEventoCampo(Datagrama datagrama, String origen, String descripcion) {
         String cuerpo = JsonContrato.deEventoCampo(datagrama, origen, descripcion);
         return enviarConReintentos("/api/eventos", cuerpo, datagrama.meterId());
