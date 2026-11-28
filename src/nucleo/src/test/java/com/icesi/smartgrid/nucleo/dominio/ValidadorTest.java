@@ -319,4 +319,43 @@ class ValidadorTest {
         Datagrama datagrama = Datagrama.deContrato("SM-0001", "T-101", AHORA, 119.6, 0.863, 4411.13, eventCode);
         assertTrue(!validador().esCritico(datagrama));
     }
+
+    /**
+     * AC-01-3: un evento critico se identifica como tal en <= 1 ms de CPU de dominio.
+     * Se mide tiempo de pared (no hay I/O ni concurrencia en esCritico, asi que es una cota
+     * razonable); se calienta la JVM antes de medir para que el JIT ya haya compilado el metodo.
+     */
+    @Test
+    void esCriticoClasificaUnEventoCriticoEnMenosDeUnMilisegundo() {
+        Validador validador = validador();
+        Datagrama critico = Datagrama.deContrato("MACRO-T-001", "T-101", AHORA, 119.6, 0.863, 4411.13, CatalogoEventos.LAST_GASP);
+
+        for (int i = 0; i < 10_000; i++) {
+            validador.esCritico(critico);
+        }
+
+        long inicioNs = System.nanoTime();
+        boolean esCritico = validador.esCritico(critico);
+        long duracionNs = System.nanoTime() - inicioNs;
+
+        assertTrue(esCritico);
+        assertTrue(duracionNs <= 1_000_000, "esCritico tardo " + duracionNs + " ns (limite 1 ms, AC-01-3)");
+    }
+
+    /**
+     * Caso limite: la topologia aun no se cargo (arranque del sistema, antes de
+     * "Cargar listado red"). Ningun transformer_id existe todavia, asi que todo datagrama,
+     * aunque tenga formato valido, se rechaza por topologia vacia y no se bloquea el sistema.
+     */
+    @Test
+    void conTopologiaVaciaNingunTransformerIdExisteAunConFormatoValido() {
+        Topologia topologiaVacia = transformerId -> false;
+        Validador validadorSinTopologia = new Validador(topologiaVacia, CatalogoEventos.porDefecto(), () -> AHORA);
+
+        Datagrama datagrama = Datagrama.deContrato("SM-0001", "T-101", AHORA, 119.6, 0.863, 4411.13, CatalogoEventos.NORMAL);
+        List<String> errores = validadorSinTopologia.validar(datagrama);
+
+        assertEquals(1, errores.size());
+        assertTrue(errores.get(0).contains("no existe en la topologia"));
+    }
 }
