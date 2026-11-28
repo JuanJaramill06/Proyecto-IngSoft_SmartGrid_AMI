@@ -1,0 +1,88 @@
+# =============================================================================
+# Despliegue del MONOLITO BASE (docs/specs/10-despliegue.md, RF-38/RF-39/RF-40).
+# Corre DENTRO del PC del laboratorio (D-25); se opera por SSH.
+#
+#   cd despliegue/monolito
+#   cp .env.ejemplo .env        # y poner una clave en SMARTGRID_DB_PASSWORD
+#   docker compose up -d --build
+#   docker compose ps           # ambos "healthy" en < 3 min (AC-10-1)
+#
+# Presupuesto de recursos (spec 10, RNF-01): los MISMOS limites que el distribuido.
+#   - postgres: 1,5 CPU / 6 GB (igual que en el distribuido).
+#   - monolito: 2,3 CPU / 5,6 GB = suma de receptor + consumidor + servidor-aplicacion
+#     + IceGrid + nginx del distribuido, en un solo proceso.
+#   - el simulador (0,6 CPU / 1 GB) se agrega con su propia imagen.
+# Son limites, no reservas (D-11). No se ejecuta al mismo tiempo que smartgrid_dist.
+# =============================================================================
+
+name: smartgrid_mono
+
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${SMARTGRID_DB_NAME:-smartgrid}
+      POSTGRES_USER: ${SMARTGRID_DB_USER:-smartgrid}
+      # Sin clave por defecto (RNF-02): Compose se niega a arrancar si falta.
+      POSTGRES_PASSWORD: ${SMARTGRID_DB_PASSWORD:?falta SMARTGRID_DB_PASSWORD en .env}
+    # Misma configuracion para monolito y distribuido (db/postgresql.conf, RNF-09).
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
+    volumes:
+      # RF-40: datos en un volumen del disco local del PC del laboratorio.
+      - pgdata:/var/lib/postgresql/data
+      # AC-03-1: el esquema se crea solo, la primera vez que se crea el volumen.
+      - ../../db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ../../db/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+      # Scripts de carga (db/cargas) y dataset, ambos SOLO LECTURA (RF-40).
+      - ../../db/cargas:/cargas:ro
+      - ${SMARTGRID_DATASET_DIR:?falta SMARTGRID_DATASET_DIR en .env}:/datos:ro
+    # Memoria compartida para PostgreSQL (el valor por defecto de Docker es 64 MB).
+    shm_size: 256mb
+    ports:
+      # Solo desde el propio PC (D-25); 15432 lo usa otro equipo en el laboratorio.
+      - "127.0.0.1:${SMARTGRID_DB_PUERTO_HOST:-15433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits:
+          cpus: "1.5"
+          memory: 6g
+    restart: unless-stopped
+
+  monolito:
+    build:
+      context: ../..
+      dockerfile: src/monolito-base/Dockerfile
+    image: smartgrid/monolito-base:dev
+    environment:
+      SMARTGRID_DB_HOST: postgres
+      SMARTGRID_DB_PORT: "5432"
+      SMARTGRID_DB_NAME: ${SMARTGRID_DB_NAME:-smartgrid}
+      SMARTGRID_DB_USER: ${SMARTGRID_DB_USER:-smartgrid}
+      SMARTGRID_DB_PASSWORD: ${SMARTGRID_DB_PASSWORD:?falta SMARTGRID_DB_PASSWORD en .env}
+      SMARTGRID_DB_POOL: ${SMARTGRID_DB_POOL:-10}
+      SMARTGRID_ANIO_BALANCE: ${SMARTGRID_ANIO_BALANCE:-2025}
+    ports:
+      # Consola y API: solo desde el propio PC; desde fuera, tunel SSH (ver README).
+      - "127.0.0.1:${SMARTGRID_MONOLITO_PUERTO_HOST:-18081}:8080"
+    depends_on:
+      # RF-39: no arranca hasta que PostgreSQL acepta conexiones.
+      postgres:
+        condition: service_healthy
+    # El healthcheck (GET /salud) viene en la imagen.
+    deploy:
+      resources:
+        limits:
+          cpus: "2.3"
+          memory: 5600m
+    # Al detenerse cierra las sesiones SSE antes del apagado "graceful" (AlarmaSujeto).
+    stop_grace_period: 20s
+    restart: unless-stopped
+
+volumes:
+  pgdata:

@@ -91,6 +91,33 @@ class AlarmaSujetoTest {
     }
 
     @Test
+    void unObservadorQueLanzaUnaExcepcionNoAfectaALosDemasNiAQuienPublica() {
+        // Caso real del laboratorio: una conexion SSE cerrada por el cliente hizo que
+        // completeWithError lanzara IllegalStateException; subia hasta la ingesta y el
+        // dispositivo recibia 503 aunque su critico ya estaba guardado.
+        AlarmaSujeto sujeto = new AlarmaSujeto();
+        IObs roto = new IObs() {
+            @Override
+            public boolean update(AvisoAlarma aviso) {
+                throw new IllegalStateException("AsyncContext after an error had occurred");
+            }
+
+            @Override
+            public boolean interesadoEn(String circuitoId) {
+                return true;
+            }
+        };
+        ObservadorDePrueba sano = new ObservadorDePrueba();
+        sujeto.attach(roto);
+        sujeto.attach(sano);
+
+        sujeto.notifyObservers(aviso(1, "MT-01"));   // no debe lanzar
+
+        assertEquals(List.of(1L), sano.recibidas);
+        assertEquals(1, sujeto.cantidadObservadores(), "el roto se quito");
+    }
+
+    @Test
     void unObservadorDeOtraZonaNoSeQuitaAunqueEsteDesconectado() {
         // Solo se le escribe (y se descubre que esta caido) cuando hay una alarma de su zona.
         AlarmaSujeto sujeto = new AlarmaSujeto();

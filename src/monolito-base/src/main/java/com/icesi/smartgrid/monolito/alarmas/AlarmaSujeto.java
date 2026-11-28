@@ -34,11 +34,21 @@ public class AlarmaSujeto implements ISub, SmartLifecycle {
         observadores.remove(observador);
     }
 
-    /** Avisa solo a los interesados en el circuito; quita a los que ya no responden. */
+    /**
+     * Avisa solo a los interesados en el circuito y quita a los que ya no responden. Un
+     * observador roto (que falla o lanza una excepcion) se descarta sin afectar a los demas
+     * ni a quien publico la alarma.
+     */
     @Override
     public void notifyObservers(AvisoAlarma aviso) {
         for (IObs observador : observadores) {
-            if (observador.interesadoEn(aviso.circuitoId()) && !observador.update(aviso)) {
+            boolean sigueVivo;
+            try {
+                sigueVivo = !observador.interesadoEn(aviso.circuitoId()) || observador.update(aviso);
+            } catch (RuntimeException roto) {
+                sigueVivo = false;
+            }
+            if (!sigueVivo) {
                 detach(observador);
             }
         }

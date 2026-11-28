@@ -30,8 +30,21 @@ public class SesionOperadorSSE implements IObs {
             emisor.send(SseEmitter.event().name("alarma").id(Long.toString(aviso.id())).data(aviso));
             return true;
         } catch (IOException | IllegalStateException conexionCerrada) {
-            emisor.completeWithError(conexionCerrada);
+            cerrarSinPropagar(conexionCerrada);
             return false;
+        }
+    }
+
+    /**
+     * Si el cliente ya se fue, el contenedor puede haber cerrado la conexion por su cuenta y
+     * completeWithError tambien falla ("AsyncContext after an error had occurred"). Ese error
+     * no le importa a nadie: la sesion se descarta igual.
+     */
+    private void cerrarSinPropagar(Exception causa) {
+        try {
+            emisor.completeWithError(causa);
+        } catch (RuntimeException yaCerrada) {
+            // la conexion ya estaba cerrada; nada mas que hacer
         }
     }
 
