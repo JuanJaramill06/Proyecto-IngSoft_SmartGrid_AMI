@@ -29,20 +29,36 @@ public class WorkerBalance {
 
     /**
      * {@code requestTask}/{@code processTask} en bucle (13 §9: "pedir tarea, procesar, devolver
-     * parcial") hasta que la cola no tenga mas trabajo. Cada resultado se entrega a
+     * parcial") hasta que la cola no tenga mas trabajo pendiente ni entregado sin confirmar.
+     * Si la cola no tiene nada para dar en este instante pero otro worker todavia tiene una
+     * tarea en curso (que se podria reasignar, RF-29), este worker espera un poco y vuelve a
+     * pedir en vez de terminar: asi un worker sano puede absorber el trabajo de uno que se
+     * cayo sin que el Maestro tenga que relanzarlo. Cada resultado se entrega a
      * {@code addPartialResult} del Maestro antes de confirmar la tarea.
      *
      * @return cuantas tareas proceso este worker
      */
     public int ejecutar(ColaDeTareas cola, java.util.function.Consumer<ResultadoBalance> addPartialResult) {
         int procesadas = 0;
-        ColaDeTareas.Entrega entrega;
-        while ((entrega = cola.obtenerTarea()) != null) {
+        while (cola.quedanTareas()) {
+            ColaDeTareas.Entrega entrega = cola.obtenerTarea();
+            if (entrega == null) {
+                dormirBreve();
+                continue;
+            }
             ResultadoBalance resultado = procesarTarea(entrega.tarea());
             addPartialResult.accept(resultado);
             cola.confirmarTarea(entrega.id());
             procesadas++;
         }
         return procesadas;
+    }
+
+    private static void dormirBreve() {
+        try {
+            Thread.sleep(2);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 }
