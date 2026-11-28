@@ -1,0 +1,11 @@
+# Contexto de las imagenes Docker (se construyen desde la raiz del repositorio).
+# Solo entra el codigo fuente; nada de compilados, datos ni documentos.
+.git
+**/target
+docs
+model
+metricas
+*.log
+*.csv
+.idea
+.vscode
