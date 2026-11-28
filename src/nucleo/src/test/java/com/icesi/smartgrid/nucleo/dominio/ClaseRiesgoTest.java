@@ -9,14 +9,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class ClaseRiesgoTest {
 
     @ParameterizedTest
-    @ValueSource(doubles = {0, 5, 9.99})
-    void perdidaPorDebajoDelUmbralEsNormal(double perdidaPct) {
+    @ValueSource(doubles = {0, 5, 9.99, 10})
+    void perdidaEnOPorDebajoDelUmbralEsNormal(double perdidaPct) {
         assertEquals(ClaseRiesgo.NORMAL, ClaseRiesgo.clasificar(perdidaPct));
     }
 
     @ParameterizedTest
-    @ValueSource(doubles = {10, 10.01, 50})
-    void perdidaEnOSobreElUmbralEsAltoRiesgo(double perdidaPct) {
+    @ValueSource(doubles = {10.01, 50})
+    void perdidaSobreElUmbralEsAltoRiesgo(double perdidaPct) {
         assertEquals(ClaseRiesgo.ALTO_RIESGO, ClaseRiesgo.clasificar(perdidaPct));
     }
 

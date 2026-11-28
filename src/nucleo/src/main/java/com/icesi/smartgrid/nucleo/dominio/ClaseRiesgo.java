@@ -9,8 +9,8 @@ public enum ClaseRiesgo {
 
     public static final double UMBRAL_ALTO_RIESGO_PCT = 10.0;
 
-    /** D-08: ALTO_RIESGO si la perdida porcentual alcanza o supera el 10%. */
+    /** D-08/06-analitica: ALTO_RIESGO si la perdida porcentual supera (estrictamente) el 10%. */
     public static ClaseRiesgo clasificar(double perdidaPct) {
-        return perdidaPct >= UMBRAL_ALTO_RIESGO_PCT ? ALTO_RIESGO : NORMAL;
+        return perdidaPct > UMBRAL_ALTO_RIESGO_PCT ? ALTO_RIESGO : NORMAL;
     }
 }
