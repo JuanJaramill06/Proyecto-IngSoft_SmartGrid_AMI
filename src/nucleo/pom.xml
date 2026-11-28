@@ -18,10 +18,10 @@
     docs/specs/02-nucleo-dominio.md
     RNF-08: sin dependencia de Spring en dominio y analitica.
     El paquete `persistencia` (JDBC, repositorios) es propiedad de B y se agrega
-    en una tarea aparte cuando este lista.
-    Este commit solo deja el modulo declarado y compilando vacio; el codigo de
-    dominio (Datagrama, Validador, etc.) llega en los commits 3 en adelante de
-    esta misma tarea (spec 01).
+    en una tarea aparte cuando este lista; hasta entonces este modulo solo tiene
+    `dominio` y `analitica`, asi que la cobertura de JaCoCo de todo el modulo
+    equivale a la de esos dos paquetes (AC-02-1). Cuando `persistencia` entre,
+    la regla de abajo debe acotarse a `dominio`/`analitica` con <includes>.
   -->
   <dependencies>
     <dependency>
@@ -38,6 +38,48 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <version>3.2.5</version>
+      </plugin>
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <version>0.8.12</version>
+        <executions>
+          <execution>
+            <id>prepare-agent</id>
+            <goals>
+              <goal>prepare-agent</goal>
+            </goals>
+          </execution>
+          <execution>
+            <id>report</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>report</goal>
+            </goals>
+          </execution>
+          <execution>
+            <id>check</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>check</goal>
+            </goals>
+            <configuration>
+              <rules>
+                <!-- AC-02-1: pruebas unitarias >= 80% de lineas en dominio y analitica. -->
+                <rule>
+                  <element>BUNDLE</element>
+                  <limits>
+                    <limit>
+                      <counter>LINE</counter>
+                      <value>COVEREDRATIO</value>
+                      <minimum>0.80</minimum>
+                    </limit>
+                  </limits>
+                </rule>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
     </plugins>
   </build>
