@@ -33,6 +33,14 @@
         <type>pom</type>
         <scope>import</scope>
       </dependency>
+      <!-- Mismos binarios de PostgreSQL 16 que las pruebas de nucleo. -->
+      <dependency>
+        <groupId>io.zonky.test.postgres</groupId>
+        <artifactId>embedded-postgres-binaries-bom</artifactId>
+        <version>16.4.0</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
     </dependencies>
   </dependencyManagement>
 
@@ -47,10 +55,22 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>
     </dependency>
+    <!-- DataSource con pool (HikariCP); el SQL lo hace nucleo/persistencia, no Spring JDBC. -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-jdbc</artifactId>
+    </dependency>
 
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- PostgreSQL 16 embebido con db/init.sql para las pruebas de integracion. -->
+    <dependency>
+      <groupId>io.zonky.test</groupId>
+      <artifactId>embedded-postgres</artifactId>
+      <version>2.0.7</version>
       <scope>test</scope>
     </dependency>
   </dependencies>
@@ -58,10 +78,23 @@
   <build>
     <finalName>monolito-base</finalName>
     <plugins>
+      <!-- Lo que haria spring-boot-starter-parent: conservar los nombres de los parametros
+           para que @RequestParam/@PathVariable no tengan que repetirlos. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <configuration>
+          <parameters>true</parameters>
+        </configuration>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <version>3.2.5</version>
+        <configuration>
+          <!-- Igual que MonolitoApplication.main: la JVM (y la sesion JDBC) en UTC. -->
+          <argLine>-Duser.timezone=UTC</argLine>
+        </configuration>
       </plugin>
       <!-- Jar ejecutable (java -jar monolito-base.jar), base de la imagen Docker de spec 10. -->
       <plugin>

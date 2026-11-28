@@ -6,11 +6,35 @@ server:
 spring:
   application:
     name: monolito-base
+  # Base de datos (spec 10 §Red, D-24/D-25): host por variable de entorno, nunca fijo.
+  # En el PC del laboratorio el monolito y PostgreSQL comparten la red de Compose, asi
+  # que el host es el nombre del servicio. Sin clave por defecto (RNF-02): se exige
+  # SMARTGRID_DB_PASSWORD en el entorno.
+  # Sin reWriteBatchedInserts: el monolito no se optimiza a proposito (RNF-10) y ademas
+  # esa opcion impide contar las filas insertadas por lote.
+  datasource:
+    url: jdbc:postgresql://${SMARTGRID_DB_HOST:localhost}:${SMARTGRID_DB_PORT:5432}/${SMARTGRID_DB_NAME:smartgrid}
+    username: ${SMARTGRID_DB_USER:smartgrid}
+    password: ${SMARTGRID_DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${SMARTGRID_DB_POOL:10}
+      # Si la base no responde al arrancar, el servicio arranca igual y /salud dice 503
+      # hasta que la base aparezca (el healthcheck de Compose espera).
+      initialization-fail-timeout: -1
+      connection-timeout: 5000
   jackson:
+    # Toda la API en snake_case, igual que el contrato del datagrama (spec 01), incluidos
+    # los records de nucleo (ResultadoBalance -> transformer_id, perdida_pct, ...).
+    property-naming-strategy: SNAKE_CASE
     # RNF-05: fechas ISO-8601 en UTC, no como numeros.
     serialization:
       write-dates-as-timestamps: false
     time-zone: UTC
+
+# Balance anual (spec 06): ano del piloto.
+smartgrid:
+  balance:
+    anio: ${SMARTGRID_ANIO_BALANCE:2025}
 
 # RNF-04: logs en JSON a stdout. LOG_FORMATO=vacio permite volver a texto en desarrollo.
 logging:
