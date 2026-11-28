@@ -2,6 +2,7 @@ package com.icesi.smartgrid.servidor.configuracion;
 
 import com.icesi.smartgrid.nucleo.persistencia.EjecutorSql;
 import com.icesi.smartgrid.nucleo.persistencia.RepositorioBalance;
+import com.icesi.smartgrid.nucleo.persistencia.RepositorioCargaHistorica;
 import com.icesi.smartgrid.nucleo.persistencia.RepositorioLecturas;
 import com.icesi.smartgrid.nucleo.persistencia.RepositorioTopologia;
 import org.springframework.context.annotation.Bean;
@@ -36,5 +37,10 @@ public class ConfiguracionPersistencia {
     @Bean
     public RepositorioBalance repositorioBalance(EjecutorSql sql) {
         return new RepositorioBalance(sql);
+    }
+
+    @Bean
+    public RepositorioCargaHistorica repositorioCargaHistorica(EjecutorSql sql) {
+        return new RepositorioCargaHistorica(sql);
     }
 }
