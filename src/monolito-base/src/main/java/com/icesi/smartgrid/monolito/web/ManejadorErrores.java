@@ -1,6 +1,5 @@
 package com.icesi.smartgrid.monolito.web;
 
-import com.icesi.smartgrid.monolito.ingesta.DatagramaInvalidoException;
 import com.icesi.smartgrid.nucleo.persistencia.ErrorPersistencia;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,9 +21,9 @@ public class ManejadorErrores {
 
     private static final Logger LOG = LoggerFactory.getLogger(ManejadorErrores.class);
 
-    /** RF-01: datagrama invalido -> 400 con todos los motivos; no se persistio nada. */
-    @ExceptionHandler(DatagramaInvalidoException.class)
-    public ResponseEntity<Map<String, Object>> invalido(DatagramaInvalidoException e) {
+    /** RF-01: datagrama (o cualquier peticion) invalido -> 400 con todos los motivos; no se persistio nada. */
+    @ExceptionHandler(SolicitudInvalidaException.class)
+    public ResponseEntity<Map<String, Object>> invalido(SolicitudInvalidaException e) {
         return respuesta(HttpStatus.BAD_REQUEST, e.motivos());
     }
 
