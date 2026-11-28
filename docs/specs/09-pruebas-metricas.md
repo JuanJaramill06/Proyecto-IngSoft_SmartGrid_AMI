@@ -1,7 +1,7 @@
 # 09 – Pruebas y métricas (validación experimental)
 
-## Entorno de las corridas (D-24)
-Toda corrida de esta spec que vaya al informe se ejecuta conectados por **ZeroTier** al PC del laboratorio de la universidad (es la máquina de RNF-07 y tiene el dataset); ningún escenario corrido solo en un portátil del equipo cuenta como dato oficial. Cada corrida registra si la VPN ZeroTier estaba activa y su estado, porque la latencia/disponibilidad de esa conexión es parte del entorno medido (ver 10 §Red).
+## Entorno de las corridas (D-24/D-25)
+Toda corrida de esta spec que vaya al informe se ejecuta **dentro** del PC del laboratorio de la universidad (es la máquina de RNF-07 y tiene el dataset): sistema bajo prueba y simulador corren ahí, no en un portátil del equipo. ZeroTier + SSH solo se usan para conectarse a esa máquina y lanzar/parar la corrida (D-25); por eso su latencia ya no es parte del entorno medido, y cada corrida solo registra que la sesión SSH estaba activa (ver 10 §Red).
 
 ## Métricas
 Throughput (msg/s), latencia de respuesta p50/p95/p99, latencia extremo a extremo (envío→persistido) p50/p95/p99, tasa de éxito / rechazo / pérdida, latencia de notificación a 30 operadores, tiempo de carga del mapa con 30 operadores conectados, tiempo del análisis anual, CPU/RAM, y para seguridad (QAW-3): % de accesos rechazados sin autenticar, intentos hasta el bloqueo de cuenta, consultas no autorizadas exitosas, estados falsos aplicados y tiempo hasta la alerta al administrador.

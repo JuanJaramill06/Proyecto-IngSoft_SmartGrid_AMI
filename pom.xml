@@ -30,5 +30,6 @@
   <modules>
     <module>src/nucleo</module>
     <module>src/monolito-base</module>
+    <module>src/simulador-ami</module>
   </modules>
 </project>
