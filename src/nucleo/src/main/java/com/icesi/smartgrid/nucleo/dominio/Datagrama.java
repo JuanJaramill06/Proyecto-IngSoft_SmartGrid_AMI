@@ -42,4 +42,14 @@ public record Datagrama(
     public TipoDispositivo tipoDispositivo() {
         return TipoDispositivo.deducir(meterId);
     }
+
+    /**
+     * RF-02/AC-01-2: clave de idempotencia por (meter_id, timestamp). El receptor/consumidor
+     * la usa (p. ej. como restriccion unica o ON CONFLICT DO NOTHING en persistencia) para que
+     * reenviar el mismo datagrama dos veces deje una sola fila; aqui solo se calcula la clave,
+     * la persistencia que la hace cumplir es responsabilidad de la spec 02/03.
+     */
+    public String claveIdempotencia() {
+        return meterId + "|" + timestamp;
+    }
 }
