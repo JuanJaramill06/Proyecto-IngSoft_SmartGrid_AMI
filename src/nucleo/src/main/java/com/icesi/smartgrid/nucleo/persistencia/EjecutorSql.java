@@ -154,29 +154,57 @@ public class EjecutorSql {
      * @return numero de lotes enviados a la base de datos
      */
     public <T> int lote(String sql, Collection<T> elementos, ParametrosDe<T> parametros) {
+        return ejecutarLote(sql, elementos, parametros).lotes();
+    }
+
+    /**
+     * Igual que {@link #lote}, pero devuelve cuantas filas cambiaron de verdad. Con
+     * {@code ON CONFLICT DO NOTHING} un duplicado cuenta 0: sirve para saber cuantas
+     * lecturas se persistieron (metrica "persistidos" de spec 09, RF-47).
+     */
+    public <T> int loteFilasAfectadas(String sql, Collection<T> elementos, ParametrosDe<T> parametros) {
+        return ejecutarLote(sql, elementos, parametros).filas();
+    }
+
+    private record ResultadoLote(int lotes, int filas) {
+    }
+
+    private <T> ResultadoLote ejecutarLote(String sql, Collection<T> elementos, ParametrosDe<T> parametros) {
         if (elementos.isEmpty()) {
-            return 0;
+            return new ResultadoLote(0, 0);
         }
         return enTransaccion(() -> conConexion(sql, conexion -> {
             int lotes = 0;
+            int filas = 0;
             try (PreparedStatement sentencia = conexion.prepareStatement(sql)) {
                 int enLote = 0;
                 for (T elemento : elementos) {
                     parametros.asignar(sentencia, elemento);
                     sentencia.addBatch();
                     if (++enLote == TAMANO_LOTE) {
-                        sentencia.executeBatch();
+                        filas += sumarAfectadas(sentencia.executeBatch());
                         lotes++;
                         enLote = 0;
                     }
                 }
                 if (enLote > 0) {
-                    sentencia.executeBatch();
+                    filas += sumarAfectadas(sentencia.executeBatch());
                     lotes++;
                 }
             }
-            return lotes;
+            return new ResultadoLote(lotes, filas);
         }));
+    }
+
+    /** Suma los conteos de un executeBatch; SUCCESS_NO_INFO (-2) no aporta un numero. */
+    private static int sumarAfectadas(int[] conteos) {
+        int total = 0;
+        for (int conteo : conteos) {
+            if (conteo > 0) {
+                total += conteo;
+            }
+        }
+        return total;
     }
 
     // ------------------------------------------------------------------ tiempos (RNF-05)
