@@ -231,3 +231,129 @@ CREATE TABLE carga_historica (
     CONSTRAINT carga_fin_coherente CHECK ((estado = 'EN_CURSO') = (fin IS NULL)),
     CONSTRAINT carga_fin_posterior CHECK (fin IS NULL OR fin >= inicio)
 );
+
+-- -----------------------------------------------------------------------------
+-- 9. Seguridad (CUC "Iniciar sesion", "Administrar roles, usuarios y permisos",
+--    RF-31, RF-35e, QAW-3 de 13 §1)
+--    Los roles son una tabla (no un enum) para que /api/roles pueda administrarlos;
+--    ADMIN, OPERADOR y ANALISTA vienen sembrados. No se siembra ningun usuario:
+--    sin secretos en el repo (RNF-02), el primer ADMIN lo crea un script con su
+--    clave en una variable de entorno.
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE rol (
+    codigo       TEXT PRIMARY KEY CHECK (codigo ~ '^[A-Z][A-Z_]*$'),
+    descripcion  TEXT NOT NULL
+);
+
+INSERT INTO rol (codigo, descripcion) VALUES
+    ('ADMIN',    'Administra usuarios, roles, catalogo, zonas y cargas'),
+    ('OPERADOR', 'Monitorea y atiende alarmas de sus zonas asignadas'),
+    ('ANALISTA', 'Ejecuta y consulta el balance de energia');
+
+CREATE TABLE usuario (
+    id                 BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    nombre             TEXT        NOT NULL UNIQUE,
+    -- RF-31: solo el hash BCrypt ($2a$/$2b$/$2y$), nunca la clave.
+    hash_clave         TEXT        NOT NULL CHECK (hash_clave ~ '^\$2[aby]\$\d{2}\$.{53}$'),
+    rol                TEXT        NOT NULL REFERENCES rol (codigo),
+    activo             BOOLEAN     NOT NULL DEFAULT TRUE,
+    -- QAW-3: al 5.o intento fallido consecutivo se bloquea la cuenta.
+    intentos_fallidos  SMALLINT    NOT NULL DEFAULT 0 CHECK (intentos_fallidos BETWEEN 0 AND 5),
+    bloqueado_en       TIMESTAMPTZ
+);
+
+CREATE TABLE permiso (
+    codigo       TEXT PRIMARY KEY CHECK (codigo ~ '^[A-Z][A-Z_]*$'),
+    descripcion  TEXT NOT NULL
+);
+
+-- Un permiso por grupo de endpoints de la tabla de spec 08.
+INSERT INTO permiso (codigo, descripcion) VALUES
+    ('ALARMAS_CONSULTAR',      'GET /api/alarmas y /api/alarmas/stream'),
+    ('ALARMAS_ATENDER',        'PATCH /api/alarmas/{id}'),
+    ('ESTADO_RED_CONSULTAR',   'GET /api/estado, /api/mapa/transformadores, /api/zonas/asignadas, /api/circuitos/{id}'),
+    ('ASIGNACION_CONSULTAR',   'GET /api/asignaciones/mia'),
+    ('ASIGNACION_ADMINISTRAR', 'PUT /api/asignaciones'),
+    ('USUARIOS_ADMINISTRAR',   '/api/usuarios, /api/roles, /api/permisos'),
+    ('CATALOGO_ADMINISTRAR',   '/api/catalogo-eventos'),
+    ('CARGAS_EJECUTAR',        '/api/admin/carga/listado-red y /api/admin/carga/historicos'),
+    ('LECTURAS_CONSULTAR',     'GET /api/transformadores/{id}/lecturas'),
+    ('BALANCE_EJECUTAR',       'POST /api/balance/ejecutar'),
+    ('BALANCE_CONSULTAR',      'GET /api/balance/resultados');
+
+CREATE TABLE rol_permiso (
+    rol      TEXT NOT NULL REFERENCES rol (codigo) ON DELETE CASCADE,
+    permiso  TEXT NOT NULL REFERENCES permiso (codigo) ON DELETE CASCADE,
+    PRIMARY KEY (rol, permiso)
+);
+
+-- Matriz inicial = columna "Rol" de la tabla de endpoints de spec 08 (AC-08-1).
+INSERT INTO rol_permiso (rol, permiso) VALUES
+    ('OPERADOR', 'ALARMAS_CONSULTAR'),
+    ('OPERADOR', 'ALARMAS_ATENDER'),
+    ('OPERADOR', 'ESTADO_RED_CONSULTAR'),
+    ('OPERADOR', 'ASIGNACION_CONSULTAR'),
+    ('ADMIN',    'ASIGNACION_ADMINISTRAR'),
+    ('ADMIN',    'USUARIOS_ADMINISTRAR'),
+    ('ADMIN',    'CATALOGO_ADMINISTRAR'),
+    ('ADMIN',    'CARGAS_EJECUTAR'),
+    ('ANALISTA', 'LECTURAS_CONSULTAR'),
+    ('ANALISTA', 'BALANCE_EJECUTAR'),
+    ('ANALISTA', 'BALANCE_CONSULTAR');
+
+-- CUC "Asignar circuitos y zonas": de aqui sale la zona de cada operador y a
+-- quien se notifica cada alarma (RF-28b).
+CREATE TABLE asignacion_zona (
+    usuario_id   BIGINT NOT NULL REFERENCES usuario (id) ON DELETE CASCADE,
+    circuito_id  TEXT   NOT NULL REFERENCES circuito (id),
+    zona         TEXT   NOT NULL,
+    PRIMARY KEY (usuario_id, circuito_id)
+);
+
+-- "Que operadores reciben una alarma de este circuito" (Observer por zona).
+CREATE INDEX asignacion_por_circuito ON asignacion_zona (circuito_id);
+
+-- -----------------------------------------------------------------------------
+-- 10. Resultados del balance (spec 06, RF-20, RF-24)
+--     mes 1..12 de 2025, igual que nucleo/dominio/ResultadoBalance.
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE balance_mensual (
+    transformer_id     TEXT             NOT NULL REFERENCES transformador (id),
+    mes                SMALLINT         NOT NULL CHECK (mes BETWEEN 1 AND 12),
+    energia_macro      DOUBLE PRECISION NOT NULL,
+    energia_medidores  DOUBLE PRECISION NOT NULL,
+    perdida_kwh        DOUBLE PRECISION NOT NULL,
+    perdida_pct        DOUBLE PRECISION NOT NULL,
+    clase              TEXT             NOT NULL CHECK (clase IN ('NORMAL', 'ALTO_RIESGO')),
+    calculado_en       TIMESTAMPTZ      NOT NULL DEFAULT now(),
+    PRIMARY KEY (transformer_id, mes)
+);
+
+CREATE TABLE balance_circuito_mensual (
+    circuito_id        TEXT             NOT NULL REFERENCES circuito (id),
+    mes                SMALLINT         NOT NULL CHECK (mes BETWEEN 1 AND 12),
+    energia_macro      DOUBLE PRECISION NOT NULL,
+    energia_medidores  DOUBLE PRECISION NOT NULL,
+    perdida_kwh        DOUBLE PRECISION NOT NULL,
+    perdida_pct        DOUBLE PRECISION NOT NULL,
+    clase              TEXT             NOT NULL CHECK (clase IN ('NORMAL', 'ALTO_RIESGO')),
+    calculado_en       TIMESTAMPTZ      NOT NULL DEFAULT now(),
+    PRIMARY KEY (circuito_id, mes)
+);
+
+-- Fuga o hurto continuo (D-13): ALTO_RIESGO en >= 3 meses consecutivos.
+-- Una fila por racha (CalculadorBalance.esCriticoContinuo).
+CREATE TABLE hallazgo_critico (
+    id                  BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    entidad_tipo        TEXT        NOT NULL CHECK (entidad_tipo IN ('TRANSFORMADOR', 'CIRCUITO')),
+    entidad_id          TEXT        NOT NULL,
+    mes_inicio          SMALLINT    NOT NULL CHECK (mes_inicio BETWEEN 1 AND 12),
+    mes_fin             SMALLINT    NOT NULL CHECK (mes_fin BETWEEN 1 AND 12),
+    meses_consecutivos  SMALLINT    GENERATED ALWAYS AS (mes_fin - mes_inicio + 1) STORED,
+    perdida_pct_media   DOUBLE PRECISION,
+    detectado_en        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT hallazgo_racha_minima CHECK (mes_fin - mes_inicio + 1 >= 3),
+    CONSTRAINT hallazgo_unico UNIQUE (entidad_tipo, entidad_id, mes_inicio)
+);
