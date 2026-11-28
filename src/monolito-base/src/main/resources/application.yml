@@ -23,10 +23,18 @@ spring:
       initialization-fail-timeout: -1
       connection-timeout: 5000
   jackson:
+    # Toda la API en snake_case, igual que el contrato del datagrama (spec 01), incluidos
+    # los records de nucleo (ResultadoBalance -> transformer_id, perdida_pct, ...).
+    property-naming-strategy: SNAKE_CASE
     # RNF-05: fechas ISO-8601 en UTC, no como numeros.
     serialization:
       write-dates-as-timestamps: false
     time-zone: UTC
+
+# Balance anual (spec 06): ano del piloto.
+smartgrid:
+  balance:
+    anio: ${SMARTGRID_ANIO_BALANCE:2025}
 
 # RNF-04: logs en JSON a stdout. LOG_FORMATO=vacio permite volver a texto en desarrollo.
 logging:

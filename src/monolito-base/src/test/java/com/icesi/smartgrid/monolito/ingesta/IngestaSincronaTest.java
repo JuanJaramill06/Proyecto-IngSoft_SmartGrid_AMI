@@ -136,7 +136,7 @@ class IngestaSincronaTest {
                 .andExpect(jsonPath("$.motivos", hasSize(3)))
                 .andExpect(jsonPath("$.motivos", hasItem(startsWith("transformer_id no existe"))));
 
-        assertEquals(0, contar("SELECT count(*) FROM lectura WHERE ts = '2025-06-01T00:00:00Z'"));
+        assertEquals(0, contar("SELECT count(*) FROM lectura WHERE meter_id = 'SM-0001' AND ts = '2025-06-01T00:00:00Z'"));
     }
 
     @Test
