@@ -2,11 +2,14 @@ package com.icesi.smartgrid.nucleo.dominio;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -147,6 +150,76 @@ class ValidadorTest {
     void overloadEnUnMacromedidorSeAcepta() {
         Datagrama datagrama = Datagrama.deContrato("MACRO-T-001", "T-101", AHORA, 119.6, 0.863, 4411.13, CatalogoEventos.OVERLOAD);
         assertTrue(validador().validar(datagrama).isEmpty());
+    }
+
+    // --- AC-01-1: set de 30 casos invalidos (100% deben rechazarse). Este commit cubre los
+    // casos 1-16 (meter_id, transformer_id y timestamp); los casos 17-30 (voltage_rms/
+    // active_power/cumulative_kwh/event_code) se agregan en el siguiente commit de esta tarea.
+    private static Stream<Arguments> casos1a8DeAC011() {
+        return Stream.of(
+                Arguments.of("01-meter_id muy corto", "SM-1"),
+                Arguments.of("02-meter_id con letras en vez de digitos", "ABC-0001"),
+                Arguments.of("03-macromedidor con solo 2 digitos", "MACRO-T-01"),
+                Arguments.of("04-terminal con solo 1 digito", "TERM-1"),
+                Arguments.of("05-meter_id con un digito de mas", "SM-00001"),
+                Arguments.of("06-meter_id vacio", ""),
+                Arguments.of("07-meter_id sin ningun prefijo del contrato", "SM-ABCD"),
+                Arguments.of("08-meter_id con prefijo de macromedidor mal escrito", "MACRO-X-001")
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("casos1a8DeAC011")
+    void casos1a8DeAC011MeterIdInvalido(String caso, String meterId) {
+        Datagrama datagrama = new Datagrama(meterId, "T-101", AHORA, 119.6, 0.863, 4411.13,
+                CatalogoEventos.NORMAL, null, null);
+        List<String> errores = validador().validar(datagrama);
+        assertEquals(1, errores.size(), caso);
+        assertTrue(errores.get(0).contains("meter_id"), caso);
+    }
+
+    private static Stream<Arguments> casos9a13DeAC011() {
+        return Stream.of(
+                Arguments.of("09-transformer_id con 1 digito", "T-1"),
+                Arguments.of("10-transformer_id con 2 digitos", "T-10"),
+                Arguments.of("11-transformer_id con 4 digitos", "T-1000"),
+                Arguments.of("12-transformer_id con prefijo invalido", "X-101"),
+                Arguments.of("13-transformer_id con letras en vez de digitos", "T-ABC")
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("casos9a13DeAC011")
+    void casos9a13DeAC011TransformerIdInvalido(String caso, String transformerId) {
+        Datagrama datagrama = Datagrama.deContrato("SM-0001", transformerId, AHORA, 119.6, 0.863, 4411.13, CatalogoEventos.NORMAL);
+        List<String> errores = validador().validar(datagrama);
+        assertEquals(1, errores.size(), caso);
+        assertTrue(errores.get(0).contains("transformer_id"), caso);
+    }
+
+    @Test
+    void caso14DeAC011TransformerIdFueraDeLaTopologia() {
+        Datagrama datagrama = Datagrama.deContrato("SM-0001", "T-999", AHORA, 119.6, 0.863, 4411.13, CatalogoEventos.NORMAL);
+        List<String> errores = validador().validar(datagrama);
+        assertEquals(1, errores.size());
+        assertTrue(errores.get(0).contains("no existe en la topologia"));
+    }
+
+    @Test
+    void caso15DeAC011TimestampNulo() {
+        Datagrama datagrama = new Datagrama("SM-0001", "T-101", null, 119.6, 0.863, 4411.13, CatalogoEventos.NORMAL, null, null);
+        List<String> errores = validador().validar(datagrama);
+        assertEquals(1, errores.size());
+        assertTrue(errores.get(0).contains("timestamp"));
+    }
+
+    @Test
+    void caso16DeAC011TimestampMasDeCincoMinutosEnElFuturo() {
+        Datagrama datagrama = Datagrama.deContrato("SM-0001", "T-101", AHORA.plus(6, ChronoUnit.MINUTES),
+                119.6, 0.863, 4411.13, CatalogoEventos.NORMAL);
+        List<String> errores = validador().validar(datagrama);
+        assertEquals(1, errores.size());
+        assertTrue(errores.get(0).contains("futuro"));
     }
 
     @ParameterizedTest
