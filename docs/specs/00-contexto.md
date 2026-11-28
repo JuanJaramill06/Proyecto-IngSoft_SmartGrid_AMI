@@ -23,7 +23,7 @@ Java 17, Spring Boot 3.x, Maven; PostgreSQL 16; **ZeroC ICE 3.7 (Java mapping)**
 - RNF-04 Logs en JSON a stdout con `meter_id` y `correlation_id` cuando aplique.
 - RNF-05 Marcas de tiempo en UTC, ISO-8601.
 - RNF-06 El código de dominio no depende de Spring (lo usa `nucleo`).
-- RNF-07 Máquina de pruebas: 4 cores/8 hilos, 31 GB RAM, disco HDD; evitar I/O aleatorio.
+- RNF-07 Máquina de pruebas: 4 cores/8 hilos, 31 GB RAM, disco HDD; evitar I/O aleatorio. Es el PC del laboratorio de la universidad (D-24), no una máquina del equipo: toda corrida oficial de métricas (09) se hace conectados a ella por ZeroTier, no solo las que usan el dataset completo.
 
 ## AC globales
 - AC-00-1 `docker compose up` levanta cada despliegue sin pasos manuales extra.

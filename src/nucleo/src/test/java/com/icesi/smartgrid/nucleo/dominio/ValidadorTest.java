@@ -152,9 +152,8 @@ class ValidadorTest {
         assertTrue(validador().validar(datagrama).isEmpty());
     }
 
-    // --- AC-01-1: set de 30 casos invalidos (100% deben rechazarse). Este commit cubre los
-    // casos 1-16 (meter_id, transformer_id y timestamp); los casos 17-30 (voltage_rms/
-    // active_power/cumulative_kwh/event_code) se agregan en el siguiente commit de esta tarea.
+    // --- AC-01-1: set de 30 casos invalidos (100% deben rechazarse), casos 1-16:
+    // meter_id, transformer_id y timestamp.
     private static Stream<Arguments> casos1a8DeAC011() {
         return Stream.of(
                 Arguments.of("01-meter_id muy corto", "SM-1"),
@@ -220,6 +219,91 @@ class ValidadorTest {
         List<String> errores = validador().validar(datagrama);
         assertEquals(1, errores.size());
         assertTrue(errores.get(0).contains("futuro"));
+    }
+
+    // --- AC-01-1, casos 17-30: voltage_rms, active_power, cumulative_kwh y event_code.
+    private static Stream<Arguments> casos17a20DeAC011() {
+        return Stream.of(
+                Arguments.of("17-voltage_rms levemente negativo", -0.1),
+                Arguments.of("18-voltage_rms muy negativo", -50.0),
+                Arguments.of("19-voltage_rms levemente sobre el limite", 400.1),
+                Arguments.of("20-voltage_rms muy por encima del limite", 1000.0)
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("casos17a20DeAC011")
+    void casos17a20DeAC011VoltageRmsFueraDeRango(String caso, double voltaje) {
+        Datagrama datagrama = Datagrama.deContrato("SM-0001", "T-101", AHORA, voltaje, 0.863, 4411.13, CatalogoEventos.NORMAL);
+        List<String> errores = validador().validar(datagrama);
+        assertEquals(1, errores.size(), caso);
+        assertTrue(errores.get(0).contains("voltage_rms"), caso);
+    }
+
+    private static Stream<Arguments> casos21a22DeAC011() {
+        return Stream.of(
+                Arguments.of("21-active_power levemente negativo", -0.1),
+                Arguments.of("22-active_power muy negativo", -100.0)
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("casos21a22DeAC011")
+    void casos21a22DeAC011ActivePowerNegativo(String caso, double activePower) {
+        Datagrama datagrama = Datagrama.deContrato("SM-0001", "T-101", AHORA, 119.6, activePower, 4411.13, CatalogoEventos.NORMAL);
+        List<String> errores = validador().validar(datagrama);
+        assertEquals(1, errores.size(), caso);
+        assertTrue(errores.get(0).contains("active_power"), caso);
+    }
+
+    private static Stream<Arguments> casos23a24DeAC011() {
+        return Stream.of(
+                Arguments.of("23-cumulative_kwh levemente negativo", -0.1),
+                Arguments.of("24-cumulative_kwh muy negativo", -100.0)
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("casos23a24DeAC011")
+    void casos23a24DeAC011CumulativeKwhNegativo(String caso, double cumulativeKwh) {
+        Datagrama datagrama = Datagrama.deContrato("SM-0001", "T-101", AHORA, 119.6, 0.863, cumulativeKwh, CatalogoEventos.NORMAL);
+        List<String> errores = validador().validar(datagrama);
+        assertEquals(1, errores.size(), caso);
+        assertTrue(errores.get(0).contains("cumulative_kwh"), caso);
+    }
+
+    private static Stream<Arguments> casos25a30DeAC011() {
+        return Stream.of(
+                Arguments.of("25-event_code fuera del catalogo", "CODIGO_INEXISTENTE"),
+                Arguments.of("26-event_code vacio", ""),
+                Arguments.of("27-event_code en minuscula no coincide con el catalogo", "normal"),
+                Arguments.of("28-event_code con espacio final no coincide con el catalogo", "NORMAL ")
+        );
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("casos25a30DeAC011")
+    void casos25a28DeAC011EventCodeFueraDelCatalogo(String caso, String eventCode) {
+        Datagrama datagrama = Datagrama.deContrato("SM-0001", "T-101", AHORA, 119.6, 0.863, 4411.13, eventCode);
+        List<String> errores = validador().validar(datagrama);
+        assertEquals(1, errores.size(), caso);
+        assertTrue(errores.get(0).contains("event_code"), caso);
+    }
+
+    @Test
+    void caso29DeAC011OverloadEnUnSmartMeterSeRechaza() {
+        Datagrama datagrama = Datagrama.deContrato("SM-0001", "T-101", AHORA, 119.6, 0.863, 4411.13, CatalogoEventos.OVERLOAD);
+        List<String> errores = validador().validar(datagrama);
+        assertEquals(1, errores.size());
+        assertTrue(errores.get(0).contains("OVERLOAD"));
+    }
+
+    @Test
+    void caso30DeAC011OverloadEnUnaTerminalDeCampoSeRechaza() {
+        Datagrama datagrama = Datagrama.deContrato("TERM-001", "T-101", AHORA, 119.6, 0.863, 4411.13, CatalogoEventos.OVERLOAD);
+        List<String> errores = validador().validar(datagrama);
+        assertEquals(1, errores.size());
+        assertTrue(errores.get(0).contains("OVERLOAD"));
     }
 
     @ParameterizedTest

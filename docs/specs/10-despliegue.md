@@ -2,6 +2,12 @@
 
 Dos proyectos Compose independientes: `smartgrid_mono` y `smartgrid_dist`. No se ejecutan al mismo tiempo durante las mediciones.
 
+## Red (D-24)
+El PC del laboratorio de la universidad **es** la máquina de pruebas de RNF-07 (4 cores/8 hilos, 31 GB RAM, HDD) y tiene el dataset (~47,3 GB). Toda corrida que vaya al informe —no solo las que usan el dataset completo— se hace conectados a ese PC por **ZeroTier**, para que monolito y distribuido se comparen en el mismo entorno de referencia (RNF-01). Consecuencias:
+- Todo host/IP de PostgreSQL, IceGrid Registry, etc. en `docker-compose.yml` y en `config/distribuida/*.config` se parametriza por variable de entorno (p. ej. `SMARTGRID_DB_HOST`, `Ice.Default.Locator` con la IP de ZeroTier); nunca `localhost` hardcodeado, para poder apuntar al PC del laboratorio sin tocar código ni recompilar.
+- Correr algo en el portátil propio (p. ej. el sintético pequeño) solo vale como ensayo de desarrollo; ningún número de ahí entra al informe.
+- Las corridas de métricas (09) documentan que la conexión por ZeroTier estaba activa, porque su latencia/disponibilidad es parte del entorno medido, no solo CPU/RAM/disco.
+
 ## Puertos
 nginx 18080 (distribuido) · monolito 18081 · **IceGrid Registry** 127.0.0.1:14061 (cliente) / 127.0.0.1:14062 (servidor/admin) · Postgres 127.0.0.1:15432 (dist) / 15433 (mono).
 
