@@ -1,0 +1,139 @@
+package com.icesi.smartgrid.distribuido.consumidor;
+
+import com.icesi.smartgrid.distribuido.contrato.LecturaValidada;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+
+/**
+ * Producer-Consumer (Sesion 28; 13 §8) del consumidor-datagramas. Participantes:
+ * <ul>
+ *   <li>{@code Producer} = {@link #producir} — lo llama {@code extractor-datagrama}, el callback
+ *       del suscriptor de IceStorm;</li>
+ *   <li>{@code Queue} = una {@link ArrayBlockingQueue} ACOTADA;</li>
+ *   <li>{@code Consumer} = los hilos {@code escritor-lotes} (un Thread Pool fijo, 13 §7) que
+ *       sacan hasta {@value #TAMANO_LOTE} lecturas y las escriben juntas.</li>
+ * </ul>
+ * Suspension pasiva: con la cola llena el productor ESPERA (contrapresion hacia IceStorm, que
+ * acumula en la cola de ese suscriptor); con la cola vacia los escritores DUERMEN en
+ * {@code take()} sin consumir CPU (AC-13-8).
+ *
+ * <p>Si un lote falla, se reintenta lectura por lectura: las buenas se guardan y cada una que
+ * siga fallando va a la dead-letter ({@code topic.lecturas.dlq}) sin frenar al resto (AC-13-5).
+ * Lo que esta en la cola al caerse el proceso se pierde: es la politica At-Most-Once de NORMAL
+ * (D-18), el compromiso medido en E4.</p>
+ */
+public class BuferLecturas implements AutoCloseable {
+
+    /** RF-06: lote maximo de insercion. */
+    public static final int TAMANO_LOTE = 500;
+
+    /** Destino de lo que no se pudo guardar (dead-letter). */
+    @FunctionalInterface
+    public interface DeadLetter {
+        void enviar(LecturaValidada lectura, String motivo);
+    }
+
+    private static final System.Logger LOG = System.getLogger(BuferLecturas.class.getName());
+
+    private final BlockingQueue<LecturaValidada> cola;
+    private final PersistenciaConsumidor persistencia;
+    private final DeadLetter deadLetter;
+    private final ExecutorService escritores;
+    private final AtomicLong guardadas = new AtomicLong();
+    private final AtomicLong aDeadLetter = new AtomicLong();
+    private volatile boolean activo = true;
+
+    public BuferLecturas(PersistenciaConsumidor persistencia, DeadLetter deadLetter, int capacidad, int hilosEscritores) {
+        this.cola = new ArrayBlockingQueue<>(capacidad);
+        this.persistencia = persistencia;
+        this.deadLetter = deadLetter;
+        AtomicInteger numero = new AtomicInteger();
+        this.escritores = Executors.newFixedThreadPool(hilosEscritores, r -> {
+            Thread hilo = new Thread(r, "escritor-lotes-" + numero.incrementAndGet());
+            hilo.setDaemon(true);
+            return hilo;
+        });
+        for (int i = 0; i < hilosEscritores; i++) {
+            escritores.execute(this::escribirMientrasHaya);
+        }
+    }
+
+    /** Producer: espera si la cola esta llena (no se descarta nada aqui). */
+    public void producir(LecturaValidada lectura) throws InterruptedException {
+        cola.put(lectura);
+    }
+
+    /** Consumer: duerme en take(); al despertar arma un lote de hasta 500 y lo escribe. */
+    private void escribirMientrasHaya() {
+        List<LecturaValidada> lote = new ArrayList<>(TAMANO_LOTE);
+        while (activo) {
+            try {
+                LecturaValidada primera = cola.poll(1, TimeUnit.SECONDS);
+                if (primera == null) {
+                    continue;
+                }
+                lote.add(primera);
+                cola.drainTo(lote, TAMANO_LOTE - 1);
+                escribir(lote);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            } finally {
+                lote.clear();
+            }
+        }
+    }
+
+    private void escribir(List<LecturaValidada> lote) {
+        try {
+            persistencia.guardarLote(lote);
+            guardadas.addAndGet(lote.size());
+        } catch (RuntimeException loteFallido) {
+            // Una mala no tumba a las buenas: de a una, y las que fallen a la dead-letter.
+            for (LecturaValidada l : lote) {
+                try {
+                    persistencia.guardarLote(List.of(l));
+                    guardadas.incrementAndGet();
+                } catch (RuntimeException mala) {
+                    aDeadLetter.incrementAndGet();
+                    try {
+                        deadLetter.enviar(l, mala.getMessage());
+                    } catch (RuntimeException sinDlq) {
+                        LOG.log(System.Logger.Level.WARNING, "lectura descartada sin dead-letter: {0}", sinDlq.getMessage());
+                    }
+                }
+            }
+        }
+    }
+
+    public int enCola() {
+        return cola.size();
+    }
+
+    public long guardadas() {
+        return guardadas.get();
+    }
+
+    public long enviadasADeadLetter() {
+        return aDeadLetter.get();
+    }
+
+    @Override
+    public void close() {
+        activo = false;
+        escritores.shutdown();
+        try {
+            escritores.awaitTermination(5, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+}
