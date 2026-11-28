@@ -2,11 +2,12 @@
 
 Dos proyectos Compose independientes: `smartgrid_mono` y `smartgrid_dist`. No se ejecutan al mismo tiempo durante las mediciones.
 
-## Red (D-24)
-El PC del laboratorio de la universidad **es** la máquina de pruebas de RNF-07 (4 cores/8 hilos, 31 GB RAM, HDD) y tiene el dataset (~47,3 GB). Toda corrida que vaya al informe —no solo las que usan el dataset completo— se hace conectados a ese PC por **ZeroTier**, para que monolito y distribuido se comparen en el mismo entorno de referencia (RNF-01). Consecuencias:
-- Todo host/IP de PostgreSQL, IceGrid Registry, etc. en `docker-compose.yml` y en `config/distribuida/*.config` se parametriza por variable de entorno (p. ej. `SMARTGRID_DB_HOST`, `Ice.Default.Locator` con la IP de ZeroTier); nunca `localhost` hardcodeado, para poder apuntar al PC del laboratorio sin tocar código ni recompilar.
+## Red (D-24/D-25)
+El PC del laboratorio de la universidad **es** la máquina de pruebas de RNF-07 (4 cores/8 hilos, 31 GB RAM, HDD) y tiene el dataset (~47,3 GB). Toda corrida que vaya al informe —no solo las que usan el dataset completo— se hace **dentro** de ese PC: Compose, PostgreSQL, IceGrid y el simulador corren ahí (D-09), para que monolito y distribuido se comparen en el mismo hardware (RNF-01). D-25 precisa D-24: ZeroTier + SSH solo sirven para llegar a esa máquina y operarla (`docker compose`, `scripts/`, `nohup`); el tráfico del sistema bajo prueba nunca cruza la VPN. Consecuencias:
+- Los puertos de la tabla siguiente siguen ligados a `127.0.0.1` (no se exponen a la VPN); los servicios se encuentran entre sí por el DNS interno de Compose, nunca por la IP de ZeroTier.
+- Todo host/IP de PostgreSQL, IceGrid Registry, etc. en `docker-compose.yml` y en `config/distribuida/*.config` igual se parametriza por variable de entorno (p. ej. `SMARTGRID_DB_HOST`, `Ice.Default.Locator`); no por estar en la VPN, sino para poder apuntar a otra máquina sin recompilar si algún día se necesita.
 - Correr algo en el portátil propio (p. ej. el sintético pequeño) solo vale como ensayo de desarrollo; ningún número de ahí entra al informe.
-- Las corridas de métricas (09) documentan que la conexión por ZeroTier estaba activa, porque su latencia/disponibilidad es parte del entorno medido, no solo CPU/RAM/disco.
+- La latencia de ZeroTier **ya no** es parte del entorno medido (eso era D-24 antes de D-25): solo se registra en cada corrida de métricas (09) que la sesión SSH hacia el PC del laboratorio estaba activa.
 
 ## Puertos
 nginx 18080 (distribuido) · monolito 18081 · **IceGrid Registry** 127.0.0.1:14061 (cliente) / 127.0.0.1:14062 (servidor/admin) · Postgres 127.0.0.1:15432 (dist) / 15433 (mono).
