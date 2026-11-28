@@ -42,9 +42,31 @@ public final class BaseDatosEmbebida {
         }
     }
 
+    /** Primera columna de la primera fila como numero (conteos en las pruebas). */
+    public static long contar(String sql) {
+        try (Connection c = servidor.getPostgresDatabase().getConnection(); Statement s = c.createStatement();
+             java.sql.ResultSet r = s.executeQuery(sql)) {
+            r.next();
+            return r.getLong(1);
+        } catch (SQLException e) {
+            throw new IllegalStateException(e.getMessage(), e);
+        }
+    }
+
+    /** Primera columna de la primera fila como texto. */
+    public static String texto(String sql) {
+        try (Connection c = servidor.getPostgresDatabase().getConnection(); Statement s = c.createStatement();
+             java.sql.ResultSet r = s.executeQuery(sql)) {
+            return r.next() ? r.getString(1) : null;
+        } catch (SQLException e) {
+            throw new IllegalStateException(e.getMessage(), e);
+        }
+    }
+
     private static void iniciar() {
         try {
             servidor = EmbeddedPostgres.builder()
+                    .setPGStartupWait(java.time.Duration.ofSeconds(60))
                     .setServerConfig("fsync", "off")
                     .setServerConfig("synchronous_commit", "off")
                     .start();
