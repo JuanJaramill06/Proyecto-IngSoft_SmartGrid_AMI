@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>com.icesi.smartgrid</groupId>
+    <artifactId>smartgrid-ami</artifactId>
+    <version>1.0.0</version>
+    <relativePath>../../pom.xml</relativePath>
+  </parent>
+
+  <artifactId>nucleo</artifactId>
+  <packaging>jar</packaging>
+
+  <!--
+    docs/specs/02-nucleo-dominio.md
+    RNF-08: sin dependencia de Spring en dominio y analitica.
+    El paquete `persistencia` (JDBC, repositorios) es propiedad de B y se agrega
+    en una tarea aparte cuando este lista.
+    Este commit solo deja el modulo declarado y compilando vacio; el codigo de
+    dominio (Datagrama, Validador, etc.) llega en los commits 3 en adelante de
+    esta misma tarea (spec 01).
+  -->
+  <dependencies>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>${junit.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.2.5</version>
+      </plugin>
+    </plugins>
+  </build>
+</project>

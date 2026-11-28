@@ -25,6 +25,9 @@
       - src/monolito-base:           (propiedad de B, se agrega cuando exista)
       - src/arquitectura-distribuida (propiedad conjunta, se agrega cuando exista)
     Se agregan como <module> a medida que cada uno se construye (ver docs/specs/14-reparto.md
-    y el plan de commits de cada tarea); este commit es solo el proyecto y el entorno.
+    y el plan de commits de cada tarea).
   -->
+  <modules>
+    <module>src/nucleo</module>
+  </modules>
 </project>
