@@ -34,6 +34,23 @@ public final class FuenteDatos implements DataSource {
                 entorno.getOrDefault("SMARTGRID_DB_PASSWORD", ""));
     }
 
+    /**
+     * Con pool (HikariCP), para servicios que escriben a menudo: el receptor guarda cada critico
+     * en el outbox. {@code SMARTGRID_DB_POOL} conexiones (10 por defecto).
+     */
+    public static DataSource conPoolDelEntorno(Map<String, String> entorno, String nombre) {
+        FuenteDatos base = delEntorno(entorno);
+        com.zaxxer.hikari.HikariConfig config = new com.zaxxer.hikari.HikariConfig();
+        config.setPoolName(nombre);
+        config.setJdbcUrl(base.url);
+        config.setUsername(base.usuario);
+        config.setPassword(base.clave);
+        config.setMaximumPoolSize(Integer.parseInt(entorno.getOrDefault("SMARTGRID_DB_POOL", "10")));
+        config.setConnectionTimeout(5000);
+        config.setInitializationFailTimeout(-1);   // arranca aunque la base aun no responda
+        return new com.zaxxer.hikari.HikariDataSource(config);
+    }
+
     @Override
     public Connection getConnection() throws SQLException {
         return DriverManager.getConnection(url, usuario, clave);

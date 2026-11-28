@@ -1,6 +1,7 @@
 package com.icesi.smartgrid.distribuido.ingesta;
 
 import com.icesi.smartgrid.distribuido.comun.FuenteDatos;
+import com.icesi.smartgrid.distribuido.contrato.ConsumidorCriticosPrx;
 import com.icesi.smartgrid.nucleo.persistencia.EjecutorSql;
 import com.icesi.smartgrid.nucleo.persistencia.RepositorioCatalogo;
 import com.icesi.smartgrid.nucleo.persistencia.RepositorioTopologia;
@@ -64,7 +65,7 @@ public final class ServidorReceptor {
     /** Arma la cadena y activa el adapter; separado de main para poder probarlo. */
     public static PoolValidacion arrancar(Communicator ice, Map<String, String> entorno) {
         Properties propiedades = ice.getProperties();
-        EjecutorSql sql = new EjecutorSql(FuenteDatos.delEntorno(entorno));
+        EjecutorSql sql = new EjecutorSql(FuenteDatos.conPoolDelEntorno(entorno, "receptor"));
         CargadorRed red = new CargadorRed(new RepositorioTopologia(sql), new RepositorioCatalogo(sql));
         cargarConReintentos(red);
         ScheduledExecutorService recarga = Executors.newSingleThreadScheduledExecutor(r -> {
@@ -84,7 +85,15 @@ public final class ServidorReceptor {
         if (topicos == null) {
             throw new IllegalStateException("SmartGrid.TopicManager no apunta a un TopicManager de IceStorm");
         }
-        Ingesta real = new ServicioIngestaReal(red, new EntregaIceStorm(topicos));
+        // Reliable Messaging (13 §6): el consumidor de criticos se localiza por IceGrid (Broker)
+        // por su identidad; tope por llamada para no dejar al dispositivo esperando.
+        ConsumidorCriticosPrx consumidor = ConsumidorCriticosPrx.uncheckedCast(
+                ice.stringToProxy(propiedades.getPropertyWithDefault("SmartGrid.ConsumidorCriticos", "consumidor-criticos")))
+                .ice_invocationTimeout(propiedades.getPropertyAsIntWithDefault("SmartGrid.Criticos.TimeoutMs", 2000));
+        EmisorConfiable emisor = new EmisorConfiable(new RepositorioOutbox(sql), EmisorConfiable.Destino.porIce(consumidor))
+                .reintentarCada(propiedades.getPropertyAsIntWithDefault("SmartGrid.Criticos.ReintentoMs", 2000),
+                        TimeUnit.MILLISECONDS);
+        Ingesta real = new ServicioIngestaReal(red, new EntregaReceptor(new EntregaIceStorm(topicos), emisor));
         Ingesta protegido = new ProxyProteccionIngesta(real, ClavesDispositivo.delEntorno(entorno));
         PoolValidacion pool = new PoolValidacion(protegido,
                 propiedades.getPropertyAsIntWithDefault("SmartGrid.Receptor.Hilos", PoolValidacion.HILOS_POR_DEFECTO),

@@ -63,6 +63,12 @@
       <artifactId>ice</artifactId>
       <version>${ice.version}</version>
     </dependency>
+    <!-- Pool de conexiones para los servicios sin Spring (receptor: outbox por cada critico). -->
+    <dependency>
+      <groupId>com.zaxxer</groupId>
+      <artifactId>HikariCP</artifactId>
+      <version>5.1.0</version>
+    </dependency>
     <!-- Cliente de IceStorm (Asynchronous Queuing, 13 §5): TopicManager y publicadores. -->
     <dependency>
       <groupId>com.zeroc</groupId>
