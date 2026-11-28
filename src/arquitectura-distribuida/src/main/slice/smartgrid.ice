@@ -49,13 +49,16 @@ module contrato
     // claveDispositivo: credencial por tipo de dispositivo (spec 08); la verifica el
     // ProxyProteccionIngesta antes de delegar en el servicio real (13 §1).
     // -------------------------------------------------------------------------
+    // ["amd"] (despacho asincrono): el hilo de ICE entrega la peticion al pool acotado del
+    // receptor (Thread Pool, 13 §7) y queda libre; la respuesta sale cuando el pool termina.
+    // Asi el rechazo por cola llena (503) es inmediato y los hilos no crecen con la rafaga.
     interface ServicioIngesta
     {
         // CUC "Transmitir telemetria" y "Registrar evento" (medidores, macros, terminales).
-        Respuesta enviarDatagrama(string claveDispositivo, Datagrama datagrama);
+        ["amd"] Respuesta enviarDatagrama(string claveDispositivo, Datagrama datagrama);
 
         // CUC "Registrar evento" desde una terminal de campo o una cuadrilla (sin medicion).
-        Respuesta enviarEvento(string claveDispositivo, Datagrama evento, string origen, string descripcion);
+        ["amd"] Respuesta enviarEvento(string claveDispositivo, Datagrama evento, string origen, string descripcion);
     }
 
     // -------------------------------------------------------------------------

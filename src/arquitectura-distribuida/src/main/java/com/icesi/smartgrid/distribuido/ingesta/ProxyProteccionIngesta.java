@@ -2,8 +2,6 @@ package com.icesi.smartgrid.distribuido.ingesta;
 
 import com.icesi.smartgrid.distribuido.contrato.Datagrama;
 import com.icesi.smartgrid.distribuido.contrato.Respuesta;
-import com.icesi.smartgrid.distribuido.contrato.ServicioIngesta;
-import com.zeroc.Ice.Current;
 
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -11,7 +9,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * Proxy (Sesion 26), variante <b>Protection Proxy</b> (13 §1): es lo que IceGrid publica como
  * "receptor-datagramas". Participantes:
  * <ul>
- *   <li>{@code AbstractOriginal} = {@link ServicioIngesta} (interfaz generada del Slice);</li>
+ *   <li>{@code AbstractOriginal} = {@link Ingesta};</li>
  *   <li>{@code Original} = {@link ServicioIngestaReal};</li>
  *   <li>{@code Proxy} = esta clase;</li>
  *   <li>{@code Client} = el dispositivo (o el simulador) que invoca por ICE.</li>
@@ -23,32 +21,31 @@ import java.util.concurrent.atomic.AtomicLong;
  *
  * <p>Trade-off (13 §1): una indireccion y una comparacion de clave por llamada; se mide en E1.</p>
  */
-public class ProxyProteccionIngesta implements ServicioIngesta {
+public class ProxyProteccionIngesta implements Ingesta {
 
     private static final System.Logger LOG = System.getLogger(ProxyProteccionIngesta.class.getName());
 
-    private final ServicioIngesta original;
+    private final Ingesta original;
     private final ClavesDispositivo claves;
     private final AtomicLong rechazadosSinCredencial = new AtomicLong();
     private final AtomicLong delegados = new AtomicLong();
 
-    public ProxyProteccionIngesta(ServicioIngesta original, ClavesDispositivo claves) {
+    public ProxyProteccionIngesta(Ingesta original, ClavesDispositivo claves) {
         this.original = original;
         this.claves = claves;
     }
 
     @Override
-    public Respuesta enviarDatagrama(String claveDispositivo, Datagrama datagrama, Current actual) {
+    public Respuesta enviarDatagrama(String claveDispositivo, Datagrama datagrama) {
         if (datagrama == null || !claves.validaParaDispositivo(datagrama.meterId, claveDispositivo)) {
             return rechazar(datagrama == null ? null : datagrama.meterId);
         }
         delegados.incrementAndGet();
-        return original.enviarDatagrama(claveDispositivo, datagrama, actual);
+        return original.enviarDatagrama(claveDispositivo, datagrama);
     }
 
     @Override
-    public Respuesta enviarEvento(String claveDispositivo, Datagrama evento, String origen, String descripcion,
-                                  Current actual) {
+    public Respuesta enviarEvento(String claveDispositivo, Datagrama evento, String origen, String descripcion) {
         // Una cuadrilla usa su propia clave; una terminal, la de su tipo de dispositivo.
         boolean autorizado = evento != null && ("CUADRILLA".equals(origen)
                 ? claves.validaParaCuadrilla(claveDispositivo)
@@ -57,7 +54,7 @@ public class ProxyProteccionIngesta implements ServicioIngesta {
             return rechazar(evento == null ? null : evento.meterId);
         }
         delegados.incrementAndGet();
-        return original.enviarEvento(claveDispositivo, evento, origen, descripcion, actual);
+        return original.enviarEvento(claveDispositivo, evento, origen, descripcion);
     }
 
     private Respuesta rechazar(String meterId) {

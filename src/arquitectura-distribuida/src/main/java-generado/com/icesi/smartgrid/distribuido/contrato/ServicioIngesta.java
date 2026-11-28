@@ -17,9 +17,9 @@ package com.icesi.smartgrid.distribuido.contrato;
 
 public interface ServicioIngesta extends com.zeroc.Ice.Object
 {
-    Respuesta enviarDatagrama(String claveDispositivo, Datagrama datagrama, com.zeroc.Ice.Current current);
+    java.util.concurrent.CompletionStage<Respuesta> enviarDatagramaAsync(String claveDispositivo, Datagrama datagrama, com.zeroc.Ice.Current current);
 
-    Respuesta enviarEvento(String claveDispositivo, Datagrama evento, String origen, String descripcion, com.zeroc.Ice.Current current);
+    java.util.concurrent.CompletionStage<Respuesta> enviarEventoAsync(String claveDispositivo, Datagrama evento, String origen, String descripcion, com.zeroc.Ice.Current current);
 
     /** @hidden */
     static final String[] _iceIds =
@@ -61,11 +61,10 @@ public interface ServicioIngesta extends com.zeroc.Ice.Object
         iceP_claveDispositivo = istr.readString();
         iceP_datagrama = Datagrama.ice_read(istr);
         inS.endReadParams();
-        Respuesta ret = obj.enviarDatagrama(iceP_claveDispositivo, iceP_datagrama, current);
-        com.zeroc.Ice.OutputStream ostr = inS.startWriteParams();
-        Respuesta.ice_write(ostr, ret);
-        inS.endWriteParams(ostr);
-        return inS.setResult(ostr);
+        return inS.setResultFuture(obj.enviarDatagramaAsync(iceP_claveDispositivo, iceP_datagrama, current), (ostr, ret) ->
+            {
+                Respuesta.ice_write(ostr, ret);
+            });
     }
 
     /**
@@ -88,11 +87,10 @@ public interface ServicioIngesta extends com.zeroc.Ice.Object
         iceP_origen = istr.readString();
         iceP_descripcion = istr.readString();
         inS.endReadParams();
-        Respuesta ret = obj.enviarEvento(iceP_claveDispositivo, iceP_evento, iceP_origen, iceP_descripcion, current);
-        com.zeroc.Ice.OutputStream ostr = inS.startWriteParams();
-        Respuesta.ice_write(ostr, ret);
-        inS.endWriteParams(ostr);
-        return inS.setResult(ostr);
+        return inS.setResultFuture(obj.enviarEventoAsync(iceP_claveDispositivo, iceP_evento, iceP_origen, iceP_descripcion, current), (ostr, ret) ->
+            {
+                Respuesta.ice_write(ostr, ret);
+            });
     }
 
     /** @hidden */

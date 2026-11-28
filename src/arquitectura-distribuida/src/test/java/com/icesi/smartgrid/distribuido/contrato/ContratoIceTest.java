@@ -55,17 +55,19 @@ class ContratoIceTest {
     void servicioIngestaIdaYVuelta() {
         ServicioIngesta servant = new ServicioIngesta() {
             @Override
-            public Respuesta enviarDatagrama(String clave, Datagrama d, Current actual) {
+            public java.util.concurrent.CompletionStage<Respuesta> enviarDatagramaAsync(String clave, Datagrama d,
+                                                                                      Current actual) {
                 boolean valido = "clave-medidores".equals(clave) && d.cumulativeKwh > 0;
-                return valido
+                return java.util.concurrent.CompletableFuture.completedFuture(valido
                         ? new Respuesta(202, true, false, new String[0])
-                        : new Respuesta(401, false, false, new String[]{"clave de dispositivo invalida"});
+                        : new Respuesta(401, false, false, new String[]{"clave de dispositivo invalida"}));
             }
 
             @Override
-            public Respuesta enviarEvento(String clave, Datagrama d, String origen, String descripcion,
-                                          Current actual) {
-                return new Respuesta(202, true, true, new String[]{origen + ": " + descripcion});
+            public java.util.concurrent.CompletionStage<Respuesta> enviarEventoAsync(String clave, Datagrama d,
+                    String origen, String descripcion, Current actual) {
+                return java.util.concurrent.CompletableFuture.completedFuture(
+                        new Respuesta(202, true, true, new String[]{origen + ": " + descripcion}));
             }
         };
         ServicioIngestaPrx receptor = ServicioIngestaPrx.checkedCast(

@@ -63,6 +63,12 @@
       <artifactId>ice</artifactId>
       <version>${ice.version}</version>
     </dependency>
+    <!-- Cliente de IceStorm (Asynchronous Queuing, 13 §5): TopicManager y publicadores. -->
+    <dependency>
+      <groupId>com.zeroc</groupId>
+      <artifactId>icestorm</artifactId>
+      <version>${ice.version}</version>
+    </dependency>
 
     <dependency>
       <groupId>org.junit.jupiter</groupId>

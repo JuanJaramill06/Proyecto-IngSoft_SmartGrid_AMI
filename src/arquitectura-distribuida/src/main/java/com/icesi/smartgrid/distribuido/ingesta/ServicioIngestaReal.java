@@ -3,11 +3,10 @@ package com.icesi.smartgrid.distribuido.ingesta;
 import com.icesi.smartgrid.distribuido.contrato.Datagrama;
 import com.icesi.smartgrid.distribuido.contrato.LecturaValidada;
 import com.icesi.smartgrid.distribuido.contrato.Respuesta;
-import com.icesi.smartgrid.distribuido.contrato.ServicioIngesta;
+
 import com.icesi.smartgrid.nucleo.dominio.TipoDispositivo;
 import com.icesi.smartgrid.nucleo.dominio.TopologiaEnMemoria;
 import com.icesi.smartgrid.nucleo.dominio.Validador;
-import com.zeroc.Ice.Current;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -19,7 +18,7 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * Proxy (Sesion 26), participante {@code Original} (13 §1): el servicio de ingesta del
+ * Proxy (Sesion 26), participante {@code Original} (13 §1) de {@link Ingesta}: el servicio de ingesta del
  * receptor-datagramas sin ningun control de acceso (eso lo hace {@link ProxyProteccionIngesta}).
  *
  * <p>Lo mismo que el monolito ANTES de la base de datos: Extraer campos + Validador de nucleo +
@@ -27,7 +26,7 @@ import java.util.function.Supplier;
  * responde 202 sin esperar la persistencia (RF-25). Que el datagrama sea nuevo o repetido lo
  * decide el consumidor (RF-27); aqui {@code nuevo} significa "aceptado para procesar".</p>
  */
-public class ServicioIngestaReal implements ServicioIngesta {
+public class ServicioIngestaReal implements Ingesta {
 
     /** Topologia y catalogo vigentes (se recargan sin reiniciar, RF-33). */
     public record Red(TopologiaEnMemoria topologia, Validador validador) {
@@ -42,15 +41,14 @@ public class ServicioIngestaReal implements ServicioIngesta {
     }
 
     @Override
-    public Respuesta enviarDatagrama(String claveDispositivo, Datagrama datagrama, Current actual) {
+    public Respuesta enviarDatagrama(String claveDispositivo, Datagrama datagrama) {
         String origen = TipoDispositivo.deducir(datagrama.meterId) == TipoDispositivo.TERMINAL_CAMPO
                 ? "TERMINAL" : "TELEMETRIA";
         return procesar(datagrama, origen, "", false);
     }
 
     @Override
-    public Respuesta enviarEvento(String claveDispositivo, Datagrama evento, String origen, String descripcion,
-                                  Current actual) {
+    public Respuesta enviarEvento(String claveDispositivo, Datagrama evento, String origen, String descripcion) {
         return procesar(evento, origen, descripcion == null ? "" : descripcion, true);
     }
 

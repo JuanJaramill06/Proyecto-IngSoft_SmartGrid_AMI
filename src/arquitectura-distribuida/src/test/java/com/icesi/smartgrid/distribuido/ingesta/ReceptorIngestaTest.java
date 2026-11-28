@@ -86,8 +86,8 @@ class ReceptorIngestaTest {
         @Test
         void sinCredencialEs401YElOriginalNoSeEjecuta() {
             // AC-13-1: peticion sin credencial -> 401 y el Original no corre (prueba con contador).
-            Respuesta sinClave = receptor.enviarDatagrama("", normal(), null);
-            Respuesta claveEquivocada = receptor.enviarDatagrama("adivinanza", normal(), null);
+            Respuesta sinClave = receptor.enviarDatagrama("", normal());
+            Respuesta claveEquivocada = receptor.enviarDatagrama("adivinanza", normal());
 
             assertEquals(401, sinClave.codigo);
             assertEquals(401, claveEquivocada.codigo);
@@ -99,10 +99,10 @@ class ReceptorIngestaTest {
         @Test
         void laClaveDebeSerDelTipoDeDispositivoQueDiceSer() {
             // Un medidor con la clave de macromedidor no pasa, aunque la clave exista.
-            assertEquals(401, receptor.enviarDatagrama("clave-macro", normal(), null).codigo);
-            assertEquals(202, receptor.enviarDatagrama("clave-sm", normal(), null).codigo);
+            assertEquals(401, receptor.enviarDatagrama("clave-macro", normal()).codigo);
+            assertEquals(202, receptor.enviarDatagrama("clave-sm", normal()).codigo);
             assertEquals(401, receptor.enviarDatagrama("clave-sm",
-                    datagrama("XYZ-1", "T-101", "2025-03-15T09:59:30", 120, "NORMAL"), null).codigo,
+                    datagrama("XYZ-1", "T-101", "2025-03-15T09:59:30", 120, "NORMAL")).codigo,
                     "un meter_id que no es de ningun tipo no tiene clave");
         }
 
@@ -110,16 +110,16 @@ class ReceptorIngestaTest {
         void unaCuadrillaUsaSuPropiaClave() {
             Datagrama reporte = datagrama("SM-0001", "T-101", "2025-03-15 08:45:00", 0, "TAMPER_ALARM");
 
-            assertEquals(401, receptor.enviarEvento("clave-sm", reporte, "CUADRILLA", "sello roto", null).codigo);
-            assertEquals(202, receptor.enviarEvento("clave-cuadrilla", reporte, "CUADRILLA", "sello roto", null).codigo);
+            assertEquals(401, receptor.enviarEvento("clave-sm", reporte, "CUADRILLA", "sello roto").codigo);
+            assertEquals(202, receptor.enviarEvento("clave-cuadrilla", reporte, "CUADRILLA", "sello roto").codigo);
         }
 
         @Test
         void sinClavesConfiguradasNadiePasa() {
             ProxyProteccionIngesta sinClaves = new ProxyProteccionIngesta(real, ClavesDispositivo.delEntorno(Map.of()));
 
-            assertEquals(401, sinClaves.enviarDatagrama("", normal(), null).codigo);
-            assertEquals(401, sinClaves.enviarDatagrama("cualquiera", normal(), null).codigo);
+            assertEquals(401, sinClaves.enviarDatagrama("", normal()).codigo);
+            assertEquals(401, sinClaves.enviarDatagrama("cualquiera", normal()).codigo);
         }
     }
 
@@ -128,7 +128,7 @@ class ReceptorIngestaTest {
 
         @Test
         void unaLecturaNormalSeEnriqueceYSePublicaSinEsperarLaBase() {
-            Respuesta r = receptor.enviarDatagrama("clave-sm", normal(), null);
+            Respuesta r = receptor.enviarDatagrama("clave-sm", normal());
 
             assertEquals(202, r.codigo);
             assertFalse(r.critico);
@@ -143,7 +143,7 @@ class ReceptorIngestaTest {
         @Test
         void unCriticoVaPorLaEntregaFiable() {
             Respuesta r = receptor.enviarDatagrama("clave-sm",
-                    datagrama("SM-0001", "T-101", "2025-03-15T09:59:30Z", 0, "LAST_GASP"), null);
+                    datagrama("SM-0001", "T-101", "2025-03-15T09:59:30Z", 0, "LAST_GASP"));
 
             assertEquals(202, r.codigo);
             assertTrue(r.critico);
@@ -153,7 +153,7 @@ class ReceptorIngestaTest {
 
         @Test
         void unEventoNoCriticoVaPorElTopicoDeLecturas() {
-            receptor.enviarDatagrama("clave-sm", datagrama("SM-0001", "T-101", "2025-03-15T09:59:30Z", 95, "VOLTAGE_SAG"), null);
+            receptor.enviarDatagrama("clave-sm", datagrama("SM-0001", "T-101", "2025-03-15T09:59:30Z", 95, "VOLTAGE_SAG"));
 
             assertEquals(1, entrega.lecturas.size());
         }
@@ -161,7 +161,7 @@ class ReceptorIngestaTest {
         @Test
         void unaTerminalQuedaComoOrigenTerminal() {
             receptor.enviarDatagrama("clave-term",
-                    datagrama("TERM-001", "T-101", "2025-03-15T09:59:30Z", 120, "TAMPER_ALARM"), null);
+                    datagrama("TERM-001", "T-101", "2025-03-15T09:59:30Z", 120, "TAMPER_ALARM"));
 
             assertEquals("TERMINAL", entrega.criticos.get(0).origen);
         }
@@ -169,7 +169,7 @@ class ReceptorIngestaTest {
         @Test
         void unInvalidoEs400ConTodosLosMotivosYNoSeEntrega() {
             Respuesta r = receptor.enviarDatagrama("clave-sm",
-                    datagrama("SM-0001", "T-999", "2025-03-15T09:59:30Z", 500, "INVENTADO"), null);
+                    datagrama("SM-0001", "T-999", "2025-03-15T09:59:30Z", 500, "INVENTADO"));
 
             assertEquals(400, r.codigo);
             assertEquals(3, r.motivos.length, String.join(" | ", r.motivos));
@@ -179,7 +179,7 @@ class ReceptorIngestaTest {
         @Test
         void camposFaltantesYFechaMalEscrita() {
             Respuesta r = receptor.enviarDatagrama("clave-sm", new Datagrama("SM-0001", "", "15/07/2025 14:00",
-                    120, 0.8, 1, "NORMAL"), null);
+                    120, 0.8, 1, "NORMAL"));
 
             assertEquals(400, r.codigo);
             assertTrue(List.of(r.motivos).contains("transformer_id es obligatorio"));
@@ -189,7 +189,7 @@ class ReceptorIngestaTest {
         @Test
         void unEventoDeCampoInvalido() {
             Respuesta r = receptor.enviarEvento("clave-term",
-                    datagrama("TERM-001", "T-101", "2025-03-15T09:59:30Z", 0, "NORMAL"), "TELEMETRIA", null, null);
+                    datagrama("TERM-001", "T-101", "2025-03-15T09:59:30Z", 0, "NORMAL"), "TELEMETRIA", null);
 
             assertEquals(400, r.codigo);
             assertTrue(List.of(r.motivos).contains("un evento de campo no puede ser NORMAL"));
@@ -200,7 +200,7 @@ class ReceptorIngestaTest {
         void unReporteDeCuadrillaConservaSuDescripcion() {
             receptor.enviarEvento("clave-cuadrilla",
                     datagrama("SM-0001", "T-101", "2025-03-15 08:45:00", 0, "TAMPER_ALARM"), "CUADRILLA",
-                    "sello roto / bornera manipulada", null);
+                    "sello roto / bornera manipulada");
 
             LecturaValidada reporte = entrega.criticos.get(0);
             assertEquals("CUADRILLA", reporte.origen);
@@ -211,9 +211,9 @@ class ReceptorIngestaTest {
         void siLaEntregaEstaSaturadaResponde503ParaQueElDispositivoReintente() {
             entrega.saturada = true;
 
-            Respuesta normal = receptor.enviarDatagrama("clave-sm", normal(), null);
+            Respuesta normal = receptor.enviarDatagrama("clave-sm", normal());
             Respuesta critico = receptor.enviarDatagrama("clave-sm",
-                    datagrama("SM-0001", "T-101", "2025-03-15T09:59:30Z", 0, "LAST_GASP"), null);
+                    datagrama("SM-0001", "T-101", "2025-03-15T09:59:30Z", 0, "LAST_GASP"));
 
             assertEquals(503, normal.codigo);
             assertEquals(503, critico.codigo);
