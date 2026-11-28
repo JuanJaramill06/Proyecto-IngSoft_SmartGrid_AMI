@@ -29,5 +29,6 @@
   -->
   <modules>
     <module>src/nucleo</module>
+    <module>src/monolito-base</module>
   </modules>
 </project>
