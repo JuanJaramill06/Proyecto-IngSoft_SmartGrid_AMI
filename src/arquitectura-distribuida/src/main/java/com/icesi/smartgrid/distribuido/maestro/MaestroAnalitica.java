@@ -164,9 +164,23 @@ public final class MaestroAnalitica {
     public static ResultadoAnio ejecutarAnio(int anio, List<Integer> meses, RepositorioLecturas lecturas,
                                               int numWorkers, TopologiaEnMemoria topologia,
                                               long plazoReasignacionMs) {
+        return ejecutarAnio(anio, meses, lecturas, numWorkers, topologia, plazoReasignacionMs, Set.of());
+    }
+
+    /**
+     * RF-24b (modo demo, API 08): {@code filtroTransformadores} vacio corre el ano completo;
+     * no vacio limita cada mes a esos transformadores, igual que {@code Solicitud} en
+     * {@code servidor-aplicacion}/monolito.
+     */
+    public static ResultadoAnio ejecutarAnio(int anio, List<Integer> meses, RepositorioLecturas lecturas,
+                                              int numWorkers, TopologiaEnMemoria topologia,
+                                              long plazoReasignacionMs, Set<String> filtroTransformadores) {
         List<ResultadoMes> resultadosPorMes = new ArrayList<>();
         for (int mes : meses) {
             List<ExtremosMedidor> extremos = lecturas.extremosDelMes(YearMonth.of(anio, mes));
+            if (!filtroTransformadores.isEmpty()) {
+                extremos = extremos.stream().filter(e -> filtroTransformadores.contains(e.transformerId())).toList();
+            }
             List<Tarea> tareas = crearTareas(mes, extremos);
             resultadosPorMes.add(ejecutarMes(mes, tareas, numWorkers, topologia, plazoReasignacionMs));
         }

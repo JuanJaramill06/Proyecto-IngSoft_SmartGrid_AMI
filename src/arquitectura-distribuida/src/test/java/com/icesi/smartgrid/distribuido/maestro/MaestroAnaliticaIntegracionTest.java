@@ -130,6 +130,22 @@ class MaestroAnaliticaIntegracionTest {
     }
 
     @Test
+    void ejecutarAnioConFiltroDeTransformadoresSoloCalculaEsos() {
+        insertarMes("MACRO-T-101", "T-101", 1, 0, 10_000);
+        insertarMes("SM-0001", "T-101", 1, 0, 9_700);
+        insertarMes("MACRO-T-102", "T-102", 1, 0, 10_000);
+        insertarMes("SM-0002", "T-102", 1, 0, 9_700);
+
+        TopologiaEnMemoria topologia = repositorioTopologia.cargar();
+        ResultadoAnio resultado = MaestroAnalitica.ejecutarAnio(
+                ANIO, List.of(1), lecturas, 2, topologia, 200, java.util.Set.of("T-101"));
+
+        List<ResultadoBalance> transformadores = resultado.meses().get(0).transformadores();
+        assertEquals(1, transformadores.size());
+        assertEquals("T-101", transformadores.get(0).transformerId());
+    }
+
+    @Test
     void persistirDejaLosResultadosConsultablesDesdeElRepositorio() {
         insertarMes("MACRO-T-101", "T-101", 1, 0, 10_000);
         insertarMes("SM-0001", "T-101", 1, 0, 9_700);
