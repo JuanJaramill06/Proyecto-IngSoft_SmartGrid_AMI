@@ -28,6 +28,10 @@ smartgrid:
     anio: ${SMARTGRID_ANIO_BALANCE:2025}
     # 3 workers en el diagrama de despliegue (spec 07/10); configurable para E6 (1/2/3 workers).
     workers: ${SMARTGRID_BALANCE_WORKERS:3}
+  cargas:
+    # Carpeta con listado_red.sql (spec 08, RF-09): se ejecuta con psql, que hace el COPY
+    # dentro del contenedor de Postgres (lee /datos alla, no en este servicio).
+    sql-dir: ${SMARTGRID_CARGAS_SQL_DIR:db/cargas}
 
 logging:
   structured:
