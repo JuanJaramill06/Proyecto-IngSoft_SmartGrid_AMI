@@ -44,6 +44,30 @@
       </server>
     </server-template>
 
+    <!-- consumidor-datagramas: 2 replicas (07). Los criticos (enviarCritico twoway) van a
+         cualquiera del replica-group; las lecturas de IceStorm llegan a todas y cada una procesa
+         solo sus medidores (hash(meter_id) mod total == indice). -->
+    <replica-group id="ReplicaConsumidores">
+      <load-balancing type="round-robin"/>
+      <object identity="consumidor-criticos" type="::contrato::ConsumidorCriticos"/>
+    </replica-group>
+
+    <server-template id="Consumidor">
+      <parameter name="indice"/>
+      <parameter name="total"/>
+      <server id="consumidor-${indice}" exe="${java}" activation="always">
+        <option>-cp</option>
+        <option>${classpath}</option>
+        <option>com.icesi.smartgrid.distribuido.consumidor.ServidorConsumidor</option>
+        <adapter name="ConsumidorAdapter" endpoints="tcp -h ${host}" replica-group="ReplicaConsumidores"/>
+        <property name="SmartGrid.TopicManager" value="SmartGridStorm/TopicManager"/>
+        <property name="SmartGrid.Consumidor.Indice" value="${indice}"/>
+        <property name="SmartGrid.Consumidor.Total" value="${total}"/>
+        <property name="SmartGrid.Consumidor.Bufer" value="10000"/>
+        <property name="SmartGrid.Consumidor.Escritores" value="4"/>
+      </server>
+    </server-template>
+
     <node name="nodo1">
       <!-- IceStorm (topic.lecturas, topic.criticos, topic.lecturas.dlq) dentro de IceBox. -->
       <icebox id="IceStorm" exe="icebox" activation="always">
@@ -60,6 +84,8 @@
 
       <server-instance template="Receptor" indice="1"/>
       <server-instance template="Receptor" indice="2"/>
+      <server-instance template="Consumidor" indice="0" total="2"/>
+      <server-instance template="Consumidor" indice="1" total="2"/>
     </node>
 
   </application>

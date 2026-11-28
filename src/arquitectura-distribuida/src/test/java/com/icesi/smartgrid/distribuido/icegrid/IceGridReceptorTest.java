@@ -195,14 +195,12 @@ class IceGridReceptorTest {
                 new Datagrama("SM-0001", "T-999", ts.toString(), 500, 0.8, 1, "NORMAL")).codigo);
         Respuesta critico = receptor.enviarDatagrama("clave-sm", datagrama("SM-0001", "LAST_GASP", ts));
 
-        // Sin consumidor desplegado: el critico igual se acepta porque ya esta en el outbox (13 §6).
+        // Receptor -> outbox -> enviarCritico (consumidor localizado por IceGrid) -> inbox -> alarma.
         assertEquals(202, critico.codigo);
         assertTrue(critico.critico);
-        try (Connection c = postgres.getPostgresDatabase().getConnection(); Statement s = c.createStatement();
-             ResultSet r = s.executeQuery("SELECT estado FROM outbox_critico WHERE event_code = 'LAST_GASP'")) {
-            assertTrue(r.next());
-            assertEquals("PENDIENTE", r.getString(1));
-        }
+        esperar(() -> "CONFIRMADO".equals(texto("SELECT estado FROM outbox_critico WHERE event_code = 'LAST_GASP'"))
+                && "1".equals(texto("SELECT count(*) FROM alarma WHERE event_code = 'LAST_GASP'")),
+                60, "el critico debio llegar al consumidor y quedar como alarma");
     }
 
     // ------------------------------------------------------------------ utilidades
@@ -248,6 +246,13 @@ class IceGridReceptorTest {
             return todo.substring(Math.max(0, todo.length() - 6000));
         } catch (IOException e) {
             return "(sin log)";
+        }
+    }
+
+    private static String texto(String consulta) throws Exception {
+        try (Connection c = postgres.getPostgresDatabase().getConnection(); Statement s = c.createStatement();
+             ResultSet r = s.executeQuery(consulta)) {
+            return r.next() ? r.getString(1) : null;
         }
     }
 
