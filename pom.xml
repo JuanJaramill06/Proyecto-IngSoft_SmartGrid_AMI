@@ -31,5 +31,7 @@
     <module>src/nucleo</module>
     <module>src/monolito-base</module>
     <module>src/simulador-ami</module>
+    <module>src/arquitectura-distribuida</module>
+    <module>src/servidor-aplicacion</module>
   </modules>
 </project>

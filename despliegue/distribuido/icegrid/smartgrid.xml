@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Aplicacion IceGrid de la arquitectura distribuida (docs/specs/07, 13 §4-§6, D-20/D-21/D-26).
+
+  IceGrid es el BROKER (POSA 1, 13 §4): registra los adapters de cada servicio y resuelve las
+  identidades bien conocidas a su ubicacion actual. Los clientes (simulador, receptor) solo
+  conocen identidades ("receptor-datagramas", "SmartGridStorm/TopicManager",
+  "consumidor-criticos"), nunca IP ni puerto.
+
+  Variables (se pasan al cargar la aplicacion; ver scripts/ice y el README de despliegue):
+    java       ejecutable de Java 17
+    classpath  jar del modulo arquitectura-distribuida y sus dependencias
+    storm.dir  carpeta de datos de IceStorm (LMDB)
+    host       interfaz donde escuchan los servicios (127.0.0.1 o el nombre del contenedor)
+
+  La base de datos y las claves NO van aqui (RNF-02): los servidores heredan el entorno del
+  nodo IceGrid (SMARTGRID_DB_*, SMARTGRID_CLAVE_*).
+-->
+<icegrid>
+  <application name="SmartGrid">
+
+    <variable name="java" value="java"/>
+    <variable name="host" value="127.0.0.1"/>
+
+    <!-- receptor-datagramas: 2 replicas, round-robin (07 §Componentes, D-22/D-26). -->
+    <replica-group id="ReplicaReceptores">
+      <load-balancing type="round-robin"/>
+      <object identity="receptor-datagramas" type="::contrato::ServicioIngesta"/>
+    </replica-group>
+
+    <server-template id="Receptor">
+      <parameter name="indice"/>
+      <server id="receptor-${indice}" exe="${java}" activation="always">
+        <option>-cp</option>
+        <option>${classpath}</option>
+        <option>com.icesi.smartgrid.distribuido.ingesta.ServidorReceptor</option>
+        <adapter name="ReceptorAdapter" endpoints="tcp -h ${host}" replica-group="ReplicaReceptores"/>
+        <!-- Asynchronous Queuing: el TopicManager de IceStorm, localizado por IceGrid. -->
+        <property name="SmartGrid.TopicManager" value="SmartGridStorm/TopicManager"/>
+        <!-- Reliable Messaging: consumidor de criticos, localizado por IceGrid. -->
+        <property name="SmartGrid.ConsumidorCriticos" value="consumidor-criticos"/>
+        <property name="SmartGrid.Receptor.Hilos" value="4"/>
+        <property name="SmartGrid.Receptor.Cola" value="1000"/>
+      </server>
+    </server-template>
+
+    <!-- consumidor-datagramas: 2 replicas (07). Los criticos (enviarCritico twoway) van a
+         cualquiera del replica-group; las lecturas de IceStorm llegan a todas y cada una procesa
+         solo sus medidores (hash(meter_id) mod total == indice). -->
+    <replica-group id="ReplicaConsumidores">
+      <load-balancing type="round-robin"/>
+      <object identity="consumidor-criticos" type="::contrato::ConsumidorCriticos"/>
+    </replica-group>
+
+    <server-template id="Consumidor">
+      <parameter name="indice"/>
+      <parameter name="total"/>
+      <server id="consumidor-${indice}" exe="${java}" activation="always">
+        <option>-cp</option>
+        <option>${classpath}</option>
+        <option>com.icesi.smartgrid.distribuido.consumidor.ServidorConsumidor</option>
+        <adapter name="ConsumidorAdapter" endpoints="tcp -h ${host}" replica-group="ReplicaConsumidores"/>
+        <property name="SmartGrid.TopicManager" value="SmartGridStorm/TopicManager"/>
+        <property name="SmartGrid.Consumidor.Indice" value="${indice}"/>
+        <property name="SmartGrid.Consumidor.Total" value="${total}"/>
+        <property name="SmartGrid.Consumidor.Bufer" value="10000"/>
+        <property name="SmartGrid.Consumidor.Escritores" value="4"/>
+      </server>
+    </server-template>
+
+    <node name="nodo1">
+      <!-- IceStorm (topic.lecturas, topic.criticos, topic.lecturas.dlq) dentro de IceBox. -->
+      <icebox id="IceStorm" exe="icebox" activation="always">
+        <service name="IceStorm" entry="IceStormService,37:createIceStorm">
+          <adapter name="${service}.TopicManager" endpoints="tcp -h ${host}" id="SmartGridStorm.TopicManager">
+            <object identity="SmartGridStorm/TopicManager" type="::IceStorm::TopicManager"/>
+          </adapter>
+          <adapter name="${service}.Publish" endpoints="tcp -h ${host}" id="SmartGridStorm.Publish"/>
+          <property name="${service}.InstanceName" value="SmartGridStorm"/>
+          <property name="${service}.LMDB.Path" value="${storm.dir}"/>
+          <property name="${service}.LMDB.MapSize" value="64"/>
+        </service>
+      </icebox>
+
+      <server-instance template="Receptor" indice="1"/>
+      <server-instance template="Receptor" indice="2"/>
+      <server-instance template="Consumidor" indice="0" total="2"/>
+      <server-instance template="Consumidor" indice="1" total="2"/>
+    </node>
+
+  </application>
+</icegrid>
