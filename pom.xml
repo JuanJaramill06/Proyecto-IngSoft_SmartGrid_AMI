@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>com.icesi.smartgrid</groupId>
+  <artifactId>smartgrid-ami</artifactId>
+  <version>1.0.0</version>
+  <packaging>pom</packaging>
+
+  <name>Smart Grid AMI - Proyecto Final Ingenieria de Software IV</name>
+
+  <properties>
+    <maven.compiler.source>17</maven.compiler.source>
+    <maven.compiler.target>17</maven.compiler.target>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <junit.version>5.10.2</junit.version>
+  </properties>
+
+  <!--
+    Modulos del paquete de entrega (consigna seccion 4 / docs/specs/14-reparto.md):
+      - src/nucleo:                  dominio + analitica compartidos (D-15)
+      - src/simulador-ami:           simulador concurrente de medidores
+      - src/monolito-base:           (propiedad de B, se agrega cuando exista)
+      - src/arquitectura-distribuida (propiedad conjunta, se agrega cuando exista)
+    Se agregan como <module> a medida que cada uno se construye (ver docs/specs/14-reparto.md
+    y el plan de commits de cada tarea).
+  -->
+  <modules>
+    <module>src/nucleo</module>
+  </modules>
+</project>
