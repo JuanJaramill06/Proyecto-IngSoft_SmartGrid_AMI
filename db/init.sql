@@ -153,3 +153,81 @@ CREATE TABLE estado_red (
     ultimo_ts     TIMESTAMPTZ NOT NULL,
     PRIMARY KEY (entidad_tipo, entidad_id)
 );
+
+-- -----------------------------------------------------------------------------
+-- 6. Alarmas (CUC "Registrar alarma" / "Persistir alarma" / "Atender alarma", RF-11)
+--    Mismas reglas que nucleo/dominio/Alarma: NUEVA sin atendida_por,
+--    ATENDIDA con atendida_por.
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE alarma (
+    id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    meter_id        TEXT        NOT NULL,
+    transformer_id  TEXT        NOT NULL REFERENCES transformador (id),
+    ts              TIMESTAMPTZ NOT NULL,
+    event_code      TEXT        NOT NULL REFERENCES catalogo_evento (codigo),
+    estado          TEXT        NOT NULL DEFAULT 'NUEVA' CHECK (estado IN ('NUEVA', 'ATENDIDA')),
+    atendida_por    TEXT,
+    atendida_en     TIMESTAMPTZ,
+    -- Cuando el sistema la registro; ts -> creada_en es la latencia de la alarma (09).
+    creada_en       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT alarma_atencion_coherente CHECK (
+        (estado = 'NUEVA'    AND atendida_por IS NULL     AND atendida_en IS NULL) OR
+        (estado = 'ATENDIDA' AND atendida_por IS NOT NULL AND atendida_en IS NOT NULL)),
+    -- AC-13-6: un critico reenviado nunca duplica la alarma (ON CONFLICT DO NOTHING).
+    CONSTRAINT alarma_unica UNIQUE (meter_id, ts, event_code)
+);
+
+-- GET /api/alarmas?estado=NUEVA: solo las pendientes, que son pocas.
+CREATE INDEX alarma_nuevas ON alarma (creada_en) WHERE estado = 'NUEVA';
+
+-- -----------------------------------------------------------------------------
+-- 7. Reliable Messaging de criticos (spec 13 §6, D-18)
+--    outbox_critico vive del lado del emisor (receptor): se escribe ANTES de
+--    enviar y se purga al confirmar. inbox_critico vive del lado del destino
+--    (consumidor): deduplica para lograr Exactly-Once en efecto.
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE outbox_critico (
+    id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    meter_id    TEXT        NOT NULL,
+    ts          TIMESTAMPTZ NOT NULL,
+    event_code  TEXT        NOT NULL,
+    payload     JSONB       NOT NULL,
+    estado      TEXT        NOT NULL DEFAULT 'PENDIENTE' CHECK (estado IN ('PENDIENTE', 'CONFIRMADO')),
+    intentos    INTEGER     NOT NULL DEFAULT 0 CHECK (intentos >= 0),
+    creado_en   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- Primer salto (13 §6): el reintento del dispositivo no crea otra entrada.
+    CONSTRAINT outbox_unico UNIQUE (meter_id, ts, event_code)
+);
+
+-- El reintento periodico solo recorre lo que falta confirmar.
+CREATE INDEX outbox_pendientes ON outbox_critico (creado_en) WHERE estado = 'PENDIENTE';
+
+CREATE TABLE inbox_critico (
+    meter_id     TEXT        NOT NULL,
+    ts           TIMESTAMPTZ NOT NULL,
+    event_code   TEXT        NOT NULL,
+    recibido_en  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (meter_id, ts, event_code)
+);
+
+-- -----------------------------------------------------------------------------
+-- 8. Bitacora de cargas historicas (CUC "Cargar historicos", RF-09b, AC-03-4)
+--    Una fila por archivo (o por mes del archivo) cargado.
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE carga_historica (
+    id                 BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    archivo            TEXT        NOT NULL,
+    mes                SMALLINT    CHECK (mes BETWEEN 1 AND 12),   -- NULL = archivo completo
+    estado             TEXT        NOT NULL DEFAULT 'EN_CURSO'
+                                   CHECK (estado IN ('EN_CURSO', 'COMPLETADA', 'FALLIDA')),
+    filas_ok           BIGINT      NOT NULL DEFAULT 0 CHECK (filas_ok >= 0),
+    filas_descartadas  BIGINT      NOT NULL DEFAULT 0 CHECK (filas_descartadas >= 0),
+    inicio             TIMESTAMPTZ NOT NULL DEFAULT now(),
+    fin                TIMESTAMPTZ,
+    -- Solo una carga en curso no tiene fin.
+    CONSTRAINT carga_fin_coherente CHECK ((estado = 'EN_CURSO') = (fin IS NULL)),
+    CONSTRAINT carga_fin_posterior CHECK (fin IS NULL OR fin >= inicio)
+);
