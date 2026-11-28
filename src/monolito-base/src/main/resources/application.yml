@@ -1,0 +1,19 @@
+# Monolito base. RNF-02: toda la configuracion por variables de entorno, sin secretos.
+# El puerto externo 18081 (spec 10) lo publica Docker Compose; dentro del contenedor es 8080.
+server:
+  port: ${PUERTO:8080}
+
+spring:
+  application:
+    name: monolito-base
+  jackson:
+    # RNF-05: fechas ISO-8601 en UTC, no como numeros.
+    serialization:
+      write-dates-as-timestamps: false
+    time-zone: UTC
+
+# RNF-04: logs en JSON a stdout. LOG_FORMATO=vacio permite volver a texto en desarrollo.
+logging:
+  structured:
+    format:
+      console: ${LOG_FORMATO:logstash}

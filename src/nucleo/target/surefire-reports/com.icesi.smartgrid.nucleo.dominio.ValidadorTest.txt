@@ -1,4 +1,0 @@
--------------------------------------------------------------------------------
-Test set: com.icesi.smartgrid.nucleo.dominio.ValidadorTest
--------------------------------------------------------------------------------
-Tests run: 65, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.036 s -- in com.icesi.smartgrid.nucleo.dominio.ValidadorTest
