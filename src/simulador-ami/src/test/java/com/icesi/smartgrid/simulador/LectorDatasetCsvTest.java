@@ -60,6 +60,27 @@ class LectorDatasetCsvTest {
     }
 
     @Test
+    void leeElFormatoRealDelDatasetDelLaboratorio(@TempDir Path dir) throws IOException {
+        // Encabezado y filas tal cual telemetria_ami_piloto.csv (columnas en español, fecha sin zona).
+        Path csv = dir.resolve("telemetria_ami_piloto.csv");
+        Files.writeString(csv, String.join("\n",
+                "meter_id,transformer_id,timestamp,voltaje_rms,potencia_activa_kw,energia_acumulada_kwh,codigo_evento",
+                "SM-0001,T-101,2025-01-01 00:00:00,122.9,0.818,4411.12,NORMAL",
+                "MACRO-T-420,T-420,2025-12-31 23:59:30,118.7,19.263,396986.66,NORMAL"));
+
+        try (LectorDatasetCsv lector = new LectorDatasetCsv(csv)) {
+            Datagrama d = lector.next();
+            assertEquals("SM-0001", d.meterId());
+            assertEquals(122.9, d.voltageRms());
+            assertEquals(0.818, d.activePower());
+            assertEquals(4411.12, d.cumulativeKwh());
+            assertEquals("2025-01-01T00:00:00Z", d.timestamp().toString());
+            assertEquals("MACRO-T-420", lector.next().meterId());
+            assertFalse(lector.hasNext());
+        }
+    }
+
+    @Test
     void archivoVacioLanzaExcepcion(@TempDir Path dir) throws IOException {
         Path csv = dir.resolve("vacio.csv");
         Files.writeString(csv, "");

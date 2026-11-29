@@ -1,5 +1,6 @@
 package com.icesi.smartgrid.simulador;
 
+import com.icesi.smartgrid.nucleo.dominio.ColumnasDataset;
 import com.icesi.smartgrid.nucleo.dominio.Datagrama;
 
 import java.io.BufferedReader;
@@ -12,7 +13,6 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -44,13 +44,9 @@ public class LectorDatasetCsv implements Iterator<Datagrama>, AutoCloseable {
         }
     }
 
+    /** Acepta los encabezados del contrato (ingles) o los del dataset real (español). */
     private static Map<String, Integer> indexarColumnas(String encabezado) {
-        String[] nombres = encabezado.split(",");
-        Map<String, Integer> indices = new HashMap<>();
-        for (int i = 0; i < nombres.length; i++) {
-            indices.put(nombres[i].trim(), i);
-        }
-        return indices;
+        return ColumnasDataset.indexar(encabezado);
     }
 
     private void avanzar() throws IOException {

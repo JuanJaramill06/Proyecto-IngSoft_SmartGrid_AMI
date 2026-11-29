@@ -58,6 +58,9 @@ public class ColaTrabajosEnMemoria implements ColaTrabajos {
     @Override
     public synchronized void confirmarTarea(long id) {
         enCurso.remove(id);
+        // Confirmacion tardia (RF-29): si la tarea ya vencio y volvio a la cola, su resultado
+        // igual es valido; se saca de pendientes para no rehacerla ni dejar el mes esperando.
+        pendientes.removeIf(entrega -> entrega.id() == id);
     }
 
     @Override

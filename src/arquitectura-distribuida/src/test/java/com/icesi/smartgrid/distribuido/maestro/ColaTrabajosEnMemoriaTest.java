@@ -64,6 +64,19 @@ class ColaTrabajosEnMemoriaTest {
     }
 
     @Test
+    void unaConfirmacionTardiaDeUnaTareaYaReencoladaLaTerminaIgual() throws InterruptedException {
+        ColaTrabajos cola = new ColaTrabajosEnMemoria(List.of(tarea("T-101")), 5);
+        ColaTrabajos.Entrega entrega = cola.obtenerTarea();
+        Thread.sleep(20);
+        assertEquals(1, cola.reasignarVencidas());   // vencio: vuelve a pendientes
+
+        cola.confirmarTarea(entrega.id());           // el worker lento confirma tarde
+
+        assertFalse(cola.quedanTareas(), "el resultado tardio es valido: no hay que rehacerla");
+        assertNull(cola.obtenerTarea());
+    }
+
+    @Test
     void rechazaPlazoNoPositivo() {
         assertThrows(IllegalArgumentException.class, () -> new ColaTrabajosEnMemoria(List.of(), 0));
     }

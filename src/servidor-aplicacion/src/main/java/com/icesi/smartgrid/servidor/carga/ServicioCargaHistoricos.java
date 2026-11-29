@@ -2,6 +2,7 @@ package com.icesi.smartgrid.servidor.carga;
 
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
+import com.icesi.smartgrid.nucleo.dominio.ColumnasDataset;
 import com.icesi.smartgrid.nucleo.dominio.Datagrama;
 import com.icesi.smartgrid.nucleo.persistencia.RepositorioCargaHistorica;
 import com.icesi.smartgrid.nucleo.persistencia.RepositorioLecturas;
@@ -21,7 +22,6 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -43,9 +43,6 @@ import java.util.concurrent.atomic.AtomicReference;
 public class ServicioCargaHistoricos {
 
     private static final Logger LOG = LoggerFactory.getLogger(ServicioCargaHistoricos.class);
-    private static final String[] COLUMNAS_OBLIGATORIAS =
-            {"meter_id", "transformer_id", "timestamp", "voltage_rms", "active_power", "cumulative_kwh", "event_code"};
-
     public enum Estado { EN_CURSO, COMPLETADA, FALLIDA }
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
@@ -133,21 +130,16 @@ public class ServicioCargaHistoricos {
         }
     }
 
+    /** Acepta los encabezados del contrato (ingles) o los del dataset real (español). */
     private static Map<String, Integer> indexarColumnas(String encabezado, String archivo) {
         if (encabezado == null) {
             throw new IllegalArgumentException("el archivo de historicos esta vacio: " + archivo);
         }
-        String[] nombres = encabezado.split(",");
-        Map<String, Integer> indices = new HashMap<>();
-        for (int i = 0; i < nombres.length; i++) {
-            indices.put(nombres[i].trim(), i);
+        try {
+            return ColumnasDataset.indexar(encabezado);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException(e.getMessage() + " (" + archivo + ")", e);
         }
-        for (String columna : COLUMNAS_OBLIGATORIAS) {
-            if (!indices.containsKey(columna)) {
-                throw new IllegalArgumentException("falta la columna " + columna + " en " + archivo);
-            }
-        }
-        return indices;
     }
 
     /** @return el datagrama de la fila, o {@code null} si alguna columna no se pudo leer (se descarta) */
