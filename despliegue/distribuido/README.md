@@ -67,7 +67,7 @@ La primera construcción de la imagen `icegrid` tarda más que la del monolito (
 ssh -N -L 18080:127.0.0.1:18080 -L 14061:127.0.0.1:14061 swarch@10.147.20.65
 ```
 
-Con el túnel abierto: `http://localhost:18080/consola.html` muestra las alarmas en vivo. Para `icegridadmin` contra el registro remoto (p. ej. para ver qué servidores están activos):
+Con el túnel abierto: `http://localhost:18080/operacion.html` (inicio de sesión, zonas, mapa y alarmas en vivo). Para `icegridadmin` contra el registro remoto (p. ej. para ver qué servidores están activos):
 
 ```bash
 icegridadmin --Ice.Default.Locator="SmartGridIceGrid/Locator:tcp -h 127.0.0.1 -p 14061" \

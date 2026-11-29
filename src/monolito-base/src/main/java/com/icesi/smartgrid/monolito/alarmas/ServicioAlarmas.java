@@ -26,12 +26,12 @@ public class ServicioAlarmas {
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record AlarmaJson(long id, String circuitoId, String transformerId, String meterId, String eventCode,
                              Instant timestamp, String estado, String atendidaPor, Instant creadaEn,
-                             Instant atendidaEn) {
+                             Instant atendidaEn, Instant normalizadaEn) {
 
         static AlarmaJson de(AlarmaRegistrada a) {
             return new AlarmaJson(a.id(), a.circuitoId(), a.alarma().transformerId(), a.alarma().meterId(),
                     a.alarma().eventCode(), a.alarma().timestamp(), a.alarma().estado().name(),
-                    a.alarma().atendidaPor(), a.creadaEn(), a.atendidaEn());
+                    a.alarma().atendidaPor(), a.creadaEn(), a.atendidaEn(), a.normalizadaEn());
         }
     }
 
@@ -40,6 +40,14 @@ public class ServicioAlarmas {
         record Atendida(AlarmaJson alarma) implements Atencion { }
         record NoExiste() implements Atencion { }
         record YaAtendida(AlarmaJson alarma) implements Atencion { }
+    }
+
+    /** Resultado de intentar normalizar una alarma (CUC S-05 paso 6). */
+    public sealed interface Normalizacion {
+        record Normalizada(AlarmaJson alarma) implements Normalizacion { }
+        record NoExiste() implements Normalizacion { }
+        /** No esta ATENDIDA, o la atiende otro operador. */
+        record NoPermitida(AlarmaJson alarma) implements Normalizacion { }
     }
 
     private final RepositorioAlarmas alarmas;
@@ -64,5 +72,14 @@ public class ServicioAlarmas {
                 .orElseGet(() -> alarmas.porId(id)
                         .<Atencion>map(a -> new Atencion.YaAtendida(AlarmaJson.de(a)))
                         .orElse(new Atencion.NoExiste()));
+    }
+
+    /** Solo quien la atiende la normaliza; una NUEVA debe atenderse primero. */
+    public Normalizacion normalizar(long id, String usuario) {
+        return alarmas.normalizar(id, usuario)
+                .<Normalizacion>map(a -> new Normalizacion.Normalizada(AlarmaJson.de(a)))
+                .orElseGet(() -> alarmas.porId(id)
+                        .<Normalizacion>map(a -> new Normalizacion.NoPermitida(AlarmaJson.de(a)))
+                        .orElse(new Normalizacion.NoExiste()));
     }
 }

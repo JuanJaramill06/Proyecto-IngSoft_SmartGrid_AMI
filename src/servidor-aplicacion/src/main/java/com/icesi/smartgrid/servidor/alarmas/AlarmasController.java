@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
 import com.icesi.smartgrid.servidor.alarmas.ServicioAlarmas.AlarmaJson;
 import com.icesi.smartgrid.servidor.alarmas.ServicioAlarmas.Atencion;
+import com.icesi.smartgrid.servidor.alarmas.ServicioAlarmas.Normalizacion;
 import com.icesi.smartgrid.servidor.web.SolicitudInvalidaException;
 import com.icesi.smartgrid.nucleo.dominio.EstadoAlarma;
 import org.springframework.http.ResponseEntity;
@@ -64,6 +65,28 @@ public class AlarmasController {
         if (resultado instanceof Atencion.YaAtendida y) {
             return ResponseEntity.status(409).body(Map.of("estado", 409,
                     "motivos", List.of("la alarma ya fue atendida por " + y.alarma().atendidaPor())));
+        }
+        return ResponseEntity.status(404).body(Map.of("estado", 404, "motivos", List.of("no existe la alarma " + id)));
+    }
+
+    /**
+     * CUC S-05 paso 6 "Marcar como normalizada" (R15): 200 normalizada, 404 no existe, 409 si
+     * no esta en atencion o la atiende otro operador.
+     */
+    @PatchMapping("/api/alarmas/{id}/normalizada")
+    public ResponseEntity<?> normalizar(@PathVariable long id, @RequestBody AtenderJson cuerpo) {
+        if (cuerpo.atendidaPor() == null || cuerpo.atendidaPor().isBlank()) {
+            throw new SolicitudInvalidaException(List.of("atendida_por es obligatorio"));
+        }
+        Normalizacion resultado = servicio.normalizar(id, cuerpo.atendidaPor().trim());
+        if (resultado instanceof Normalizacion.Normalizada n) {
+            return ResponseEntity.ok(n.alarma());
+        }
+        if (resultado instanceof Normalizacion.NoPermitida p) {
+            String motivo = "NUEVA".equals(p.alarma().estado()) ? "la alarma debe atenderse antes de normalizarla"
+                    : "NORMALIZADA".equals(p.alarma().estado()) ? "la alarma ya esta normalizada"
+                    : "la alarma la atiende " + p.alarma().atendidaPor();
+            return ResponseEntity.status(409).body(Map.of("estado", 409, "motivos", List.of(motivo)));
         }
         return ResponseEntity.status(404).body(Map.of("estado", 404, "motivos", List.of("no existe la alarma " + id)));
     }

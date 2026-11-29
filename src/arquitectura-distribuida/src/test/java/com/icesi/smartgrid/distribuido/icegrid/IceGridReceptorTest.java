@@ -63,7 +63,8 @@ class IceGridReceptorTest {
         binIce = bin.get();
         Path raiz = raizDelRepositorio();
 
-        postgres = EmbeddedPostgres.builder().setServerConfig("fsync", "off").start();
+        postgres = EmbeddedPostgres.builder().setServerConfig("fsync", "off")
+                .setPGStartupWait(java.time.Duration.ofSeconds(60)).start();
         try (Connection c = postgres.getPostgresDatabase().getConnection(); Statement s = c.createStatement()) {
             s.execute(Files.readString(raiz.resolve("db/init.sql")));
             s.execute("INSERT INTO circuito VALUES ('MT-01','Norte','Comuna 2')");

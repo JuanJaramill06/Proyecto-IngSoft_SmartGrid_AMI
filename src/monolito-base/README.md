@@ -60,7 +60,7 @@ Toda la API usa **snake_case**, igual que el contrato del datagrama (spec 01). L
 | `POST /api/balance/ejecutar` | CUC *Estimar balance y pérdidas*; corre en segundo plano. | 202 · 409 si ya hay una ejecución en curso |
 | `GET /api/balance/ejecucion` | Estado y costo de la última ejecución (tiempo, CPU, RAM). | 200 · 404 si nunca se ejecutó |
 | `GET /api/balance/resultados?clase=ALTO_RIESGO` | Resultados por transformador y circuito, y hallazgos. | 200 · 400 si la clase no existe |
-| `GET /consola.html` | Consola mínima del operador (AC-04-1). | página HTML |
+| `GET /operacion.html` | Consola de operación: inicio de sesión, zonas asignadas, mapa y alarmas en vivo (AC-04-1, CU-01); `/consola.html` redirige aquí. | página HTML |
 
 Mientras no entre la seguridad (tarea *aplicación P0*: login, roles y Proxy), el operador escribe su nombre al atender y elige sus circuitos con `?circuitos=`. Después, el nombre saldrá de su sesión y los circuitos de su `asignacion_zona`.
 
@@ -105,7 +105,7 @@ curl -s $M/api/balance/ejecucion        # duracion_ms, cpu_ms, memoria_pico_mb
 curl -s "$M/api/balance/resultados?clase=ALTO_RIESGO"
 ```
 
-La consola se abre en `http://localhost:18081/consola.html`. En el PC del laboratorio, el puerto está ligado a `127.0.0.1`, así que hay que abrir un túnel: `ssh -L 18081:localhost:18081 swarch@10.147.20.65`.
+La consola se abre en `http://localhost:18081/operacion.html`. En el PC del laboratorio, el puerto está ligado a `127.0.0.1`, así que hay que abrir un túnel: `ssh -L 18081:localhost:18081 swarch@10.147.20.65`.
 
 ## Cómo está organizado (MVC)
 
@@ -152,7 +152,7 @@ Los **controladores** solo traducen HTTP y delegan ("Skinny Controller"). Las re
 | RF-13 reutiliza nucleo | `ConfiguracionPersistencia`, `ContextoRed` | `ArranqueMonolitoTest` |
 | RF-01 / RF-01b / RF-02 / RF-04 | `ServicioIngesta`, `ManejadorErrores` | `IngestaSincronaTest` |
 | RF-33 catálogo sin reiniciar | `ContextoRed.recargarCatalogo` | `ArranqueMonolitoTest` |
-| AC-04-1 normal y crítico de punta a punta, alarma visible | ingesta + SSE + `consola.html` | `IngestaSincronaTest`, `NotificacionSseTest`, `AlarmasApiTest` |
+| AC-04-1 normal y crítico de punta a punta, alarma visible | ingesta + SSE + `operacion.html` | `IngestaSincronaTest`, `NotificacionSseTest`, `AlarmasApiTest` |
 | AC-04-3 balance medido en tiempo, CPU y RAM | `ServicioBalance.Ejecucion` | `BalanceAnualTest` |
 | AC-13-2 sin lapsed listeners | `AlarmaSujeto`, `SesionOperadorSSE` | `AlarmaSujetoTest` |
 | RNF-03 `/salud` | `SaludController` | `SaludControllerTest`, `ArranqueMonolitoTest` |

@@ -129,14 +129,64 @@ class AlarmasApiTest {
     }
 
     @Test
+    void cicloDeVidaCompletoNuevaAtendidaNormalizada() throws Exception {
+        String operador = operador("op-ciclo");
+        long id = critico("SM-0201", "T-101", "2025-10-03T10:00:00Z");
+        String normalizar = "/api/alarmas/" + id + "/normalizada";
+
+        // R15: una NUEVA no se normaliza sin atenderla antes.
+        mvc.perform(con(patch(normalizar), operador).contentType(MediaType.APPLICATION_JSON).content(atender("op1")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.motivos[0]").value("la alarma debe atenderse antes de normalizarla"));
+
+        mvc.perform(con(patch("/api/alarmas/" + id), operador).contentType(MediaType.APPLICATION_JSON)
+                .content(atender("op1"))).andExpect(status().isOk());
+        // S-05: solo quien la atiende la cierra.
+        mvc.perform(con(patch(normalizar), operador).contentType(MediaType.APPLICATION_JSON).content(atender("op2")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.motivos[0]").value("la alarma la atiende op1"));
+        mvc.perform(con(patch(normalizar), operador).contentType(MediaType.APPLICATION_JSON).content(atender("op1")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("NORMALIZADA"))
+                .andExpect(jsonPath("$.normalizada_en").isString());
+        mvc.perform(con(patch(normalizar), operador).contentType(MediaType.APPLICATION_JSON).content(atender("op1")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.motivos[0]").value("la alarma ya esta normalizada"));
+        mvc.perform(con(patch("/api/alarmas/999999/normalizada"), operador).contentType(MediaType.APPLICATION_JSON)
+                .content(atender("op1"))).andExpect(status().isNotFound());
+
+        mvc.perform(con(get("/api/alarmas"), operador).param("estado", "NORMALIZADA"))
+                .andExpect(jsonPath("$[*].id", hasItem((int) id)));
+        mvc.perform(patch(normalizar).contentType(MediaType.APPLICATION_JSON).content(atender("op1")))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void elStreamAceptaElTokenComoParametroPorqueEventSourceNoMandaEncabezados() throws Exception {
+        String operador = operador("op-stream");
+        mvc.perform(get("/api/alarmas/stream").param("token", operador))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/alarmas/stream").param("token", "no-es-un-token"))
+                .andExpect(status().isUnauthorized());
+        // Solo el stream: el resto de la API sigue exigiendo el encabezado.
+        mvc.perform(get("/api/alarmas").param("token", operador))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void consultarSinSesionDa401() throws Exception {
         mvc.perform(get("/api/alarmas")).andExpect(status().isUnauthorized());
     }
 
     @Test
     void laConsolaSeSirveDesdeElMismoProceso() throws Exception {
+        mvc.perform(get("/operacion.html"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("/api/alarmas/stream")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("/api/auth/login")));
+        // La consola vieja (sin sesion, ya no servia desde D-32) redirige a la nueva.
         mvc.perform(get("/consola.html"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("/api/alarmas/stream")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("/operacion.html")));
     }
 }

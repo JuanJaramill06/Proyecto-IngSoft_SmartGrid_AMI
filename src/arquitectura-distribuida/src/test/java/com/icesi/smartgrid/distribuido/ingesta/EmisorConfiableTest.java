@@ -50,7 +50,8 @@ class EmisorConfiableTest {
 
     @BeforeAll
     static void arrancar() throws Exception {
-        servidor = EmbeddedPostgres.builder().setServerConfig("fsync", "off").start();
+        servidor = EmbeddedPostgres.builder().setServerConfig("fsync", "off")
+                .setPGStartupWait(java.time.Duration.ofSeconds(60)).start();
         Path dir = Path.of(System.getProperty("user.dir")).toAbsolutePath();
         while (!Files.isRegularFile(dir.resolve("db/init.sql"))) {
             dir = dir.getParent();

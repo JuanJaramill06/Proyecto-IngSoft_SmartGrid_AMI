@@ -56,6 +56,7 @@ public class ProxyProteccionApi implements HandlerInterceptor {
             new Regla("GET", "/api/alarmas", "ALARMAS_CONSULTAR"),
             new Regla("GET", "/api/alarmas/stream", "ALARMAS_CONSULTAR"),
             new Regla("PATCH", "/api/alarmas/*", "ALARMAS_ATENDER"),
+            new Regla("PATCH", "/api/alarmas/*/normalizada", "ALARMAS_ATENDER"),
             new Regla("POST", "/api/balance/ejecutar", "BALANCE_EJECUTAR"),
             new Regla("GET", "/api/balance/resultados", "BALANCE_CONSULTAR"),
             new Regla("GET", "/api/balance/ejecucion", "BALANCE_CONSULTAR"),
@@ -63,6 +64,7 @@ public class ProxyProteccionApi implements HandlerInterceptor {
             new Regla("POST", "/api/admin/carga/historicos", "CARGAS_EJECUTAR"),
             new Regla("GET", "/api/admin/carga/historicos/estado", "CARGAS_EJECUTAR"));
 
+    private static final String RUTA_STREAM = "/api/alarmas/stream";
     private static final AntPathMatcher PATRONES = new AntPathMatcher();
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -82,6 +84,11 @@ public class ProxyProteccionApi implements HandlerInterceptor {
             return true;
         }
         Optional<String> token = token(peticion.getHeader("Authorization"));
+        if (token.isEmpty() && RUTA_STREAM.equals(peticion.getRequestURI())) {
+            // EventSource (SSE) del navegador no puede mandar encabezados: solo para el stream
+            // de alarmas se acepta el token como parametro ?token=...
+            token = Optional.ofNullable(peticion.getParameter("token")).filter(t -> !t.isBlank());
+        }
         Optional<SesionActiva> sesion = token.flatMap(sesiones::porToken);
         if (sesion.isEmpty()) {
             escribir(respuesta, 401, "falta iniciar sesion o el token no es valido");

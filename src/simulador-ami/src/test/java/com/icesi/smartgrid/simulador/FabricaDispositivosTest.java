@@ -49,6 +49,22 @@ class FabricaDispositivosTest {
     }
 
     @Test
+    void usaLosIdsRealesDelPilotoComoElDataset() {
+        // medidores.csv: SM-0001..SM-0008 en T-101, SM-0009 en T-102; 20 transformadores por circuito.
+        List<GeneradorDispositivo> d = FabricaDispositivos.crear(parametros(640, 80, 0));
+        assertEquals("MACRO-T-101", d.get(0).meterId());
+        assertEquals("T-120", d.get(19).transformerId());
+        assertEquals("T-201", d.get(20).transformerId());
+        assertEquals("MACRO-T-420", d.get(79).meterId());
+        GeneradorDispositivo sm9 = d.get(80 + 8);
+        assertEquals("SM-0009", sm9.meterId());
+        assertEquals("T-102", sm9.transformerId());
+        assertEquals("T-420", d.get(80 + 639).transformerId());
+        // Mas alla de 80 transformadores vuelve a empezar: nunca un transformador inexistente.
+        assertEquals("T-101", FabricaDispositivos.idTransformador(80));
+    }
+
+    @Test
     void esDeterministaConLaMismaSemilla() {
         List<GeneradorDispositivo> a = FabricaDispositivos.crear(parametros(5, 1, 1));
         List<GeneradorDispositivo> b = FabricaDispositivos.crear(parametros(5, 1, 1));

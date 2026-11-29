@@ -189,14 +189,17 @@ CREATE TABLE alarma (
     transformer_id  TEXT        NOT NULL REFERENCES transformador (id),
     ts              TIMESTAMPTZ NOT NULL,
     event_code      TEXT        NOT NULL REFERENCES catalogo_evento (codigo),
-    estado          TEXT        NOT NULL DEFAULT 'NUEVA' CHECK (estado IN ('NUEVA', 'ATENDIDA')),
+    -- Ciclo de vida (R15, CUC S-05): NUEVA (registrada y notificada) -> ATENDIDA -> NORMALIZADA.
+    estado          TEXT        NOT NULL DEFAULT 'NUEVA' CHECK (estado IN ('NUEVA', 'ATENDIDA', 'NORMALIZADA')),
     atendida_por    TEXT,
     atendida_en     TIMESTAMPTZ,
+    normalizada_en  TIMESTAMPTZ,
     -- Cuando el sistema la registro; ts -> creada_en es la latencia de la alarma (09).
     creada_en       TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT alarma_atencion_coherente CHECK (
-        (estado = 'NUEVA'    AND atendida_por IS NULL     AND atendida_en IS NULL) OR
-        (estado = 'ATENDIDA' AND atendida_por IS NOT NULL AND atendida_en IS NOT NULL)),
+        (estado = 'NUEVA'       AND atendida_por IS NULL     AND atendida_en IS NULL     AND normalizada_en IS NULL) OR
+        (estado = 'ATENDIDA'    AND atendida_por IS NOT NULL AND atendida_en IS NOT NULL AND normalizada_en IS NULL) OR
+        (estado = 'NORMALIZADA' AND atendida_por IS NOT NULL AND atendida_en IS NOT NULL AND normalizada_en IS NOT NULL)),
     -- AC-13-6: un critico reenviado nunca duplica la alarma (ON CONFLICT DO NOTHING).
     CONSTRAINT alarma_unica UNIQUE (meter_id, ts, event_code)
 );

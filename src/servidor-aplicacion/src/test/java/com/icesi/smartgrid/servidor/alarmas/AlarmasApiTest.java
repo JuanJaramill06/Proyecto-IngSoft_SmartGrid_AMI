@@ -119,4 +119,31 @@ class AlarmasApiTest {
     void consultarSinSesionDa401() throws Exception {
         mvc.perform(get("/api/alarmas")).andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void cicloDeVidaCompletoNuevaAtendidaNormalizada() throws Exception {
+        String operador = operador("op-ciclo");
+        long id = critico("SM-0304", "T-101", Instant.parse("2025-10-03T10:00:00Z"));
+        String normalizar = "/api/alarmas/" + id + "/normalizada";
+
+        mvc.perform(con(patch(normalizar), operador).contentType(MediaType.APPLICATION_JSON).content(atender("op1")))
+                .andExpect(status().isConflict());
+        mvc.perform(con(patch("/api/alarmas/" + id), operador).contentType(MediaType.APPLICATION_JSON)
+                .content(atender("op1"))).andExpect(status().isOk());
+        mvc.perform(con(patch(normalizar), operador).contentType(MediaType.APPLICATION_JSON).content(atender("op2")))
+                .andExpect(status().isConflict());
+        mvc.perform(con(patch(normalizar), operador).contentType(MediaType.APPLICATION_JSON).content(atender("op1")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("NORMALIZADA"))
+                .andExpect(jsonPath("$.normalizada_en").isString());
+    }
+
+    @Test
+    void elStreamAceptaElTokenComoParametroYLaPaginaDeOperacionSeSirve() throws Exception {
+        String operador = operador("op-stream");
+        mvc.perform(get("/api/alarmas/stream").param("token", operador)).andExpect(status().isOk());
+        mvc.perform(get("/api/alarmas/stream").param("token", "falso")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/alarmas").param("token", operador)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/operacion.html")).andExpect(status().isOk());
+    }
 }

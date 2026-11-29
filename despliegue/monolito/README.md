@@ -76,7 +76,7 @@ Los puertos están ligados a `127.0.0.1` del PC del laboratorio (D-25), así que
 ssh -N -L 18081:127.0.0.1:18081 swarch@10.147.20.65
 ```
 
-Con el túnel abierto: `http://localhost:18081/consola.html` muestra las alarmas en vivo, y `http://localhost:18081/salud` el estado.
+Con el túnel abierto: `http://localhost:18081/operacion.html` (inicio de sesión, zonas, mapa y alarmas en vivo), y `http://localhost:18081/salud` el estado.
 
 ## Lo que hay que saber de esta máquina
 

@@ -20,8 +20,8 @@ public record Alarma(
         if (meterId == null || transformerId == null || timestamp == null || eventCode == null || estado == null) {
             throw new IllegalArgumentException("meterId, transformerId, timestamp, eventCode y estado son obligatorios");
         }
-        if (estado == EstadoAlarma.ATENDIDA && atendidaPor == null) {
-            throw new IllegalArgumentException("una alarma ATENDIDA debe tener atendidaPor");
+        if (estado != EstadoAlarma.NUEVA && atendidaPor == null) {
+            throw new IllegalArgumentException("una alarma " + estado + " debe tener atendidaPor");
         }
         if (estado == EstadoAlarma.NUEVA && atendidaPor != null) {
             throw new IllegalArgumentException("una alarma NUEVA no debe tener atendidaPor");

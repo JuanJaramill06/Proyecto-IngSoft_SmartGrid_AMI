@@ -24,12 +24,17 @@ public class RepositorioAlarmas {
      * de datos (id para {@code PATCH /api/alarmas/{id}}, hora de registro y de atencion).
      * {@code creadaEn - alarma.timestamp()} es la latencia de la alarma (spec 09).
      */
-    public record AlarmaRegistrada(long id, Alarma alarma, String circuitoId, Instant creadaEn, Instant atendidaEn) {
+    public record AlarmaRegistrada(long id, Alarma alarma, String circuitoId, Instant creadaEn, Instant atendidaEn,
+                                   Instant normalizadaEn) {
+        /** Sin normalizar (NUEVA o ATENDIDA). */
+        public AlarmaRegistrada(long id, Alarma alarma, String circuitoId, Instant creadaEn, Instant atendidaEn) {
+            this(id, alarma, circuitoId, creadaEn, atendidaEn, null);
+        }
     }
 
     private static final String COLUMNAS =
             "a.id, a.meter_id, a.transformer_id, a.ts, a.event_code, a.estado, a.atendida_por, "
-            + "a.creada_en, a.atendida_en, t.circuito_id";
+            + "a.creada_en, a.atendida_en, a.normalizada_en, t.circuito_id";
 
     private static final String REGISTRAR =
             "WITH nueva AS (INSERT INTO alarma (meter_id, transformer_id, ts, event_code) VALUES (?, ?, ?, ?) "
@@ -48,12 +53,18 @@ public class RepositorioAlarmas {
             + "WHERE a.estado = ? AND t.circuito_id = ANY (?) ORDER BY a.creada_en DESC, a.id DESC LIMIT ?";
 
     private static final String TRANSFORMADORES_CON_ALARMA_ACTIVA =
-            "SELECT DISTINCT transformer_id FROM alarma WHERE estado = 'NUEVA'";
+            "SELECT DISTINCT transformer_id FROM alarma WHERE estado <> 'NORMALIZADA'";
 
     private static final String ATENDER =
             "WITH atendida AS (UPDATE alarma SET estado = 'ATENDIDA', atendida_por = ?, atendida_en = now() "
             + "WHERE id = ? AND estado = 'NUEVA' RETURNING *) "
             + "SELECT " + COLUMNAS + " FROM atendida a JOIN transformador t ON t.id = a.transformer_id";
+
+    // Solo quien la atiende la cierra (CUC S-05: "registrar quien la atiende y como avanza").
+    private static final String NORMALIZAR =
+            "WITH normalizada AS (UPDATE alarma SET estado = 'NORMALIZADA', normalizada_en = now() "
+            + "WHERE id = ? AND estado = 'ATENDIDA' AND atendida_por = ? RETURNING *) "
+            + "SELECT " + COLUMNAS + " FROM normalizada a JOIN transformador t ON t.id = a.transformer_id";
 
     private final EjecutorSql sql;
 
@@ -108,7 +119,7 @@ public class RepositorioAlarmas {
         }, RepositorioAlarmas::mapear);
     }
 
-    /** Mapa y panel (RF-32/RF-35b): transformadores con al menos una alarma NUEVA. */
+    /** Mapa y panel (RF-32/RF-35b): transformadores con alguna alarma sin normalizar (NUEVA o ATENDIDA). */
     public Set<String> transformadoresConAlarmaActiva() {
         return new HashSet<>(sql.consultar(TRANSFORMADORES_CON_ALARMA_ACTIVA, fila -> fila.getString(1)));
     }
@@ -126,6 +137,22 @@ public class RepositorioAlarmas {
         return sql.consultarUno(ATENDER, s -> {
             s.setString(1, usuario);
             s.setLong(2, id);
+        }, RepositorioAlarmas::mapear);
+    }
+
+    /**
+     * CUC S-05 paso 6 "Marcar como normalizada": ATENDIDA -> NORMALIZADA, solo por el operador
+     * que la atiende. Atomico, igual que {@link #atender}.
+     *
+     * @return la alarma normalizada, o vacio si no existe, no esta ATENDIDA o la atiende otro
+     */
+    public Optional<AlarmaRegistrada> normalizar(long id, String usuario) {
+        if (usuario == null || usuario.isBlank()) {
+            throw new IllegalArgumentException("usuario es obligatorio para normalizar la alarma");
+        }
+        return sql.consultarUno(NORMALIZAR, s -> {
+            s.setLong(1, id);
+            s.setString(2, usuario);
         }, RepositorioAlarmas::mapear);
     }
 
@@ -148,6 +175,7 @@ public class RepositorioAlarmas {
                 alarma,
                 fila.getString("circuito_id"),
                 EjecutorSql.leerInstante(fila, "creada_en"),
-                EjecutorSql.leerInstante(fila, "atendida_en"));
+                EjecutorSql.leerInstante(fila, "atendida_en"),
+                EjecutorSql.leerInstante(fila, "normalizada_en"));
     }
 }
