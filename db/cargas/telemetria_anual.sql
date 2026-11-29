@@ -33,7 +33,7 @@ COPY lectura (meter_id, transformer_id, ts, voltage_rms, active_power, cumulativ
     WITH (FORMAT csv, HEADER true, ENCODING 'UTF8');
 
 UPDATE carga_historica
-   SET estado = 'COMPLETADA', filas_ok = :ROW_COUNT, fin = now()
+   SET estado = 'COMPLETADA', filas_ok = :ROW_COUNT, fin = clock_timestamp()
  WHERE id = :carga_id;
 
 COMMIT;

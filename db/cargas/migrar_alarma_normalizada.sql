@@ -11,6 +11,19 @@
 
 BEGIN;
 
+-- Tambien pone al dia bases creadas antes de e8f33e1: pgcrypto (scripts/crear-usuario.sh y
+-- humo.sh crean usuarios con crypt/gen_salt) y la dead-letter durable del consumidor.
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+CREATE TABLE IF NOT EXISTS lectura_descartada (
+    id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    meter_id       TEXT        NOT NULL,
+    ts             TEXT        NOT NULL,
+    motivo         TEXT        NOT NULL,
+    payload        JSONB       NOT NULL,
+    descartado_en  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 ALTER TABLE alarma ADD COLUMN IF NOT EXISTS normalizada_en TIMESTAMPTZ;
 
 ALTER TABLE alarma DROP CONSTRAINT IF EXISTS alarma_estado_check;

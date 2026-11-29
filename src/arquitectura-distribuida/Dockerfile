@@ -20,9 +20,14 @@
 FROM maven:3.9.6-eclipse-temurin-17-alpine AS compilacion
 WORKDIR /fuente
 
+# Los pom de los CINCO modulos del reactor: Maven los lee todos aunque solo compile uno
+# (sin esto falla con "Child module ... does not exist").
 COPY pom.xml ./
 COPY src/nucleo/pom.xml src/nucleo/
+COPY src/monolito-base/pom.xml src/monolito-base/
+COPY src/simulador-ami/pom.xml src/simulador-ami/
 COPY src/arquitectura-distribuida/pom.xml src/arquitectura-distribuida/
+COPY src/servidor-aplicacion/pom.xml src/servidor-aplicacion/
 COPY src/nucleo/src src/nucleo/src
 COPY src/arquitectura-distribuida/src src/arquitectura-distribuida/src
 
@@ -35,13 +40,20 @@ RUN --mount=type=cache,target=/root/.m2 \
 # --- Etapa 2: JRE + ZeroC Ice (icegridnode/icegridadmin/icebox) sobre Ubuntu ---
 FROM ubuntu:22.04
 
+# Sin esto, tzdata (dependencia indirecta) se queda preguntando la zona horaria y el build
+# nunca termina. La zona real de la JVM la fija -Duser.timezone=UTC (RNF-05).
+ENV DEBIAN_FRONTEND=noninteractive TZ=UTC
+
+# Solo lo que usa el contenedor: icegridnode (zeroc-icegrid), icebox (zeroc-icebox),
+# icegridadmin (zeroc-ice-utils) y el servicio IceStorm (libzeroc-icestorm3.7).
+# zeroc-ice-all-runtime arrastraba ~130 paquetes (GUI, PHP, Python, codecs) y tardaba >30 min.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         openjdk-17-jre-headless gnupg wget ca-certificates lsb-release && \
-    wget -qO- https://zeroc.com/download/GPG-KEY-zeroc-release-6.0 | gpg --dearmor -o /usr/share/keyrings/zeroc.gpg && \
+    wget -qO- https://download.zeroc.com/GPG-KEY-zeroc-release-B6391CB2CFBA643D | gpg --dearmor -o /usr/share/keyrings/zeroc.gpg && \
     echo "deb [signed-by=/usr/share/keyrings/zeroc.gpg] https://download.zeroc.com/ice/3.7/ubuntu22.04 stable main" \
         > /etc/apt/sources.list.d/zeroc-ice.list && \
     apt-get update && apt-get install -y --no-install-recommends \
-        zeroc-ice-all-runtime zeroc-ice-utils && \
+        zeroc-icegrid zeroc-icebox zeroc-ice-utils libzeroc-icestorm3.7 && \
     apt-get purge -y gnupg wget && apt-get autoremove -y && \
     rm -rf /var/lib/apt/lists/*
 
@@ -52,7 +64,10 @@ COPY --from=compilacion /fuente/src/arquitectura-distribuida/target/arquitectura
 COPY --from=compilacion /fuente/src/arquitectura-distribuida/target/lib /app/lib
 COPY src/arquitectura-distribuida/docker/entrypoint.sh /app/entrypoint.sh
 
-RUN chmod +x /app/entrypoint.sh && chown -R smartgrid:smartgrid /app
+# /app/datos-icegrid existe en la imagen con dueño smartgrid: al montar el volumen
+# icegrid_data (vacio) Docker copia ese dueño. Sin esto el volumen queda de root y el
+# entrypoint (sin root) no puede crear registro/nodo/storm/salidas.
+RUN mkdir -p /app/datos-icegrid && chmod +x /app/entrypoint.sh && chown -R smartgrid:smartgrid /app
 USER smartgrid
 
 ENV JAVA_TOOL_OPTIONS="-Duser.timezone=UTC"

@@ -28,7 +28,18 @@ public class InyectorCriticos {
             throw new IllegalArgumentException("pctCriticos debe estar en [0,1]");
         }
         this.pctCriticos = pctCriticos;
-        this.aleatorio = new Random(semilla);
+        // Semilla mezclada (SplitMix64): cada dispositivo usa semilla+indice, y con semillas
+        // consecutivas el PRIMER nextDouble() de java.util.Random sale casi igual para todos;
+        // en corridas cortas (1-2 mensajes por dispositivo) nunca se inyectaba un critico.
+        this.aleatorio = new Random(mezclar(semilla));
+    }
+
+    /** SplitMix64: semillas vecinas dan estados sin correlacion; sigue siendo determinista (RF-19). */
+    static long mezclar(long semilla) {
+        long z = semilla + 0x9E3779B97F4A7C15L;
+        z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+        z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+        return z ^ (z >>> 31);
     }
 
     /** Devuelve el mismo datagrama, o uno igual con un event_code critico inyectado. */

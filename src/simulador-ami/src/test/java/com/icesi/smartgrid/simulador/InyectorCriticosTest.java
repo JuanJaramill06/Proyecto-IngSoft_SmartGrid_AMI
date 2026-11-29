@@ -20,6 +20,20 @@ class InyectorCriticosTest {
     }
 
     @Test
+    void conSemillasConsecutivasElPrimerMensajeDeCadaDispositivoTambienPuedeSerCritico() {
+        // Como en una corrida corta: 720 dispositivos (semilla+1000+indice), un mensaje cada uno,
+        // 2 % de criticos. Antes salian 0 (primer nextDouble casi igual con semillas vecinas).
+        int criticos = 0;
+        for (int indice = 0; indice < 720; indice++) {
+            InyectorCriticos inyector = new InyectorCriticos(0.02, 42 + 1000 + indice);
+            if (!CatalogoEventos.NORMAL.equals(inyector.aplicar(normal("SM-0001", "T-101")).eventCode())) {
+                criticos++;
+            }
+        }
+        assertTrue(criticos >= 4 && criticos <= 30, "esperados ~14 criticos, salieron " + criticos);
+    }
+
+    @Test
     void pctCeroNuncaInyecta() {
         InyectorCriticos inyector = new InyectorCriticos(0, 1L);
         for (int i = 0; i < 100; i++) {

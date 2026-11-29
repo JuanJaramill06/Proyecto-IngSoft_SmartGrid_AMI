@@ -12,8 +12,12 @@
 FROM maven:3.9.6-eclipse-temurin-17-alpine AS compilacion
 WORKDIR /fuente
 
+# Los pom de los CINCO modulos del reactor: Maven los lee todos aunque solo compile uno
+# (sin esto falla con "Child module ... does not exist").
 COPY pom.xml ./
 COPY src/nucleo/pom.xml src/nucleo/
+COPY src/monolito-base/pom.xml src/monolito-base/
+COPY src/simulador-ami/pom.xml src/simulador-ami/
 COPY src/arquitectura-distribuida/pom.xml src/arquitectura-distribuida/
 COPY src/servidor-aplicacion/pom.xml src/servidor-aplicacion/
 COPY src/nucleo/src src/nucleo/src
