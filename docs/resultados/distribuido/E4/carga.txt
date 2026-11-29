@@ -1,0 +1,2 @@
+antes 2026-11-29T21:46:30Z carga=2.44 5.98 12.78 procesos=ps(400%) 
+despues 2026-11-29T21:48:37Z carga=2.70 4.71 11.44 procesos=ps(400%) 

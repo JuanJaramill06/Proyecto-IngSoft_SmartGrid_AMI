@@ -1,0 +1,2 @@
+tasa pedida=2500.00 msg/s, tasa real=29.45 msg/s (FUERA de tolerancia), enviados=5292, exitosos=5254, rechazados=38
+metricas en /home/swarch/Juliana_Jaramillo/smartgrid/resultados/monolito/E2-2500/metricas/envios-E2-2500.csv

@@ -1,0 +1,2 @@
+tasa pedida=24.00 msg/s, tasa real=24.00 msg/s (dentro de tolerancia), enviados=2880, exitosos=2880, rechazados=0
+metricas en /trabajo/metricas/envios-E4.csv

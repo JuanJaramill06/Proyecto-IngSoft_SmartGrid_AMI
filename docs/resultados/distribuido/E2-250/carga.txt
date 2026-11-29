@@ -1,0 +1,2 @@
+antes 2026-11-29T21:40:23Z carga=4.34 9.81 16.62 procesos=ps(400%) gzip(29.2%) 
+despues 2026-11-29T21:41:54Z carga=6.65 9.26 15.79 procesos=ps(400%) 
