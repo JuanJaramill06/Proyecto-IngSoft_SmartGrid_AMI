@@ -54,7 +54,7 @@ class ArranqueMonolitoTest {
                 .andExpect(jsonPath("$.estado").value("UP"))
                 .andExpect(jsonPath("$.circuitos").value(2))
                 .andExpect(jsonPath("$.transformadores").value(2))
-                .andExpect(jsonPath("$.medidores").value(5));
+                .andExpect(jsonPath("$.medidores").value(11));
     }
 
     @Test

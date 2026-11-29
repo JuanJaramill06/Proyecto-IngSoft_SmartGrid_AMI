@@ -3,6 +3,7 @@ package com.icesi.smartgrid.distribuido.ingesta;
 import com.icesi.smartgrid.distribuido.contrato.Datagrama;
 import com.icesi.smartgrid.distribuido.contrato.Respuesta;
 import com.icesi.smartgrid.distribuido.contrato.ServicioIngestaPrx;
+import com.icesi.smartgrid.nucleo.dominio.ClavesDispositivo;
 import com.zeroc.Ice.Communicator;
 import com.zeroc.Ice.ObjectAdapter;
 import com.zeroc.Ice.Util;

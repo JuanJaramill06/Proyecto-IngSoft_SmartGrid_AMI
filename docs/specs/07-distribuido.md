@@ -32,7 +32,7 @@ Cada uno se justifica en la ficha del informe (12).
 
 QAW-4 se cubre ahora con el contrato JSON/HTTP (API externa), MVC, la lista de eventos administrable **y** el propio Broker de ICE (interoperabilidad/reubicación de servidores sin romper clientes).
 
-Topología ICE: `IceGrid Registry` (1 nodo) como Broker; tópicos IceStorm `topic.lecturas`, `topic.criticos`, `topic.trabajos-balance`, `topic.resultados-balance`, `topic.lecturas.dlq` (equivalentes a las antiguas colas AMQP). Cada componente expone un *adapter* ICE (`ReceptorAdapter`, `ConsumidorAdapter`, `MaestroAdapter`, `WorkerAdapter`) registrado en IceGrid con su `object identity` propia.
+Topología ICE: `IceGrid Registry` (1 nodo) como Broker; tópico IceStorm `topic.lecturas` (equivalente a las antiguas colas AMQP; los críticos van por `enviarCritico` twoway, no por un tópico, y la dead-letter es la tabla `lectura_descartada`, no un tópico). Cada componente expone un *adapter* ICE (`ReceptorAdapter`, `ConsumidorAdapter`, `MaestroAdapter`) registrado en IceGrid con su `object identity` propia.
 
 ## Requisitos
 - RF-25 Receptor responde 202 sin esperar persistencia; 503 si el tópico/búfer supera el límite.
@@ -42,7 +42,7 @@ Topología ICE: `IceGrid Registry` (1 nodo) como Broker; tópicos IceStorm `topi
 - RF-28b La notificación de alarma llega solo a los operadores cuya `asignacion_zona` incluye el circuito de la alarma (CUC: Notificar la alarma).
 - RF-29 Si un worker falla, la tarea sin confirmar se reasigna (el maestro detecta vía *timeout* de ICE o caída de sesión con IceGrid).
 - RF-30 `broker-registro` (IceGrid) — pasa de P2 a **P0 implementado** (D-20/D-21), según 13 §4.
-- RF-30b Tema de dead-letter obligatorio para `topic.lecturas`.
+- RF-30b Dead-letter obligatorio para `topic.lecturas`: tabla `lectura_descartada` en PostgreSQL (no un tema IceStorm, que descarta lo publicado en un tema sin suscriptor).
 
 ## AC
 - AC-07-1 Bajo la ráfaga QAW-1 y sin fallos inducidos, aceptados (202) = persistidos.

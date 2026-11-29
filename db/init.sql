@@ -17,6 +17,12 @@
 SET client_encoding = 'UTF8';
 SET timezone = 'UTC';
 
+-- pgcrypto: solo para que los scripts de operacion (scripts/crear-usuario.sh) puedan crear el
+-- primer ADMIN con un hash BCrypt real via psql (crypt(clave, gen_salt('bf'))), sin depender de
+-- un endpoint HTTP que a su vez ya exige sesion (RF-31, D-32). La aplicacion NUNCA usa esta
+-- extension: el hash lo calcula BCryptPasswordEncoder en servidor-aplicacion/monolito-base.
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
 -- -----------------------------------------------------------------------------
 -- 1. Topologia de la red (CUC "Cargar listado red", RF-09)
 --    circuito 1..* transformador 1..* medidor
@@ -119,6 +125,23 @@ CREATE TABLE lectura_2025_12 PARTITION OF lectura FOR VALUES FROM ('2025-12-01 0
 -- Lecturas fuera de 2025 (p. ej. datos sinteticos del simulador con la fecha
 -- actual): sin esta particion el INSERT fallaria. El analisis anual no la lee.
 CREATE TABLE lectura_fuera_de_rango PARTITION OF lectura DEFAULT;
+
+-- -----------------------------------------------------------------------------
+-- 3b. Dead-letter real (13 §5, RF-30b): topic.lecturas.dlq de IceStorm no sirve
+--     como dead-letter durable (IceStorm descarta lo publicado en un topico sin
+--     suscriptor); el consumidor inserta aqui directamente lo que no pudo guardar
+--     ni reintentando de a una, para revisarlo despues sin depender de que algo
+--     este escuchando el topico en ese instante.
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE lectura_descartada (
+    id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    meter_id       TEXT        NOT NULL,
+    ts             TEXT        NOT NULL,
+    motivo         TEXT        NOT NULL,
+    payload        JSONB       NOT NULL,
+    descartado_en  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 
 -- -----------------------------------------------------------------------------
 -- 4. Eventos (CUC "Registrar evento" / "Persistir eventos", RF-34)

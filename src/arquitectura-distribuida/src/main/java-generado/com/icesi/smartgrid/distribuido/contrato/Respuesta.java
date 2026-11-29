@@ -169,5 +169,5 @@ public class Respuesta implements java.lang.Cloneable,
     private static final Respuesta _nullMarshalValue = new Respuesta();
 
     /** @hidden */
-    public static final long serialVersionUID = -66664635L;
+    public static final long serialVersionUID = 6276306129861920581L;
 }

@@ -80,7 +80,11 @@ public final class BaseDatosEmbebida {
                 + "('T-101','Sector-MT-01-S01','MT-01',3.461236,-76.511479,'Comuna 2'), "
                 + "('T-201','Sector-MT-02-S01','MT-02',3.37,-76.53,'Comuna 22')");
         ejecutar("INSERT INTO medidor VALUES ('MACRO-T-101','T-101',TRUE), ('SM-0001','T-101',FALSE), "
-                + "('SM-0002','T-101',FALSE), ('MACRO-T-201','T-201',TRUE), ('SM-0009','T-201',FALSE)");
+                + "('SM-0002','T-101',FALSE), ('MACRO-T-201','T-201',TRUE), ('SM-0009','T-201',FALSE), "
+                // Medidores extra que usan las pruebas de ingesta/alarmas (RF-01: deben existir
+                // y pertenecer a ESE transformador, ver Validador.medidorPerteneceATransformador).
+                + "('SM-0101','T-101',FALSE), ('SM-0201','T-101',FALSE), ('SM-0202','T-201',FALSE), "
+                + "('SM-0203','T-101',FALSE), ('SM-0301','T-101',FALSE), ('SM-0302','T-201',FALSE)");
     }
 
     private static String leerInitSql() {

@@ -155,16 +155,6 @@ class EntregaIceStormTest {
     }
 
     @Test
-    void losCriticosVanASuPropioTopico() throws Exception {
-        BlockingQueue<LecturaValidada> criticos = suscribir(EntregaIceStorm.TOPICO_CRITICOS);
-        EntregaIceStorm entrega = new EntregaIceStorm(topicos);
-
-        entrega.entregarCritico(lectura("SM-0001", "LAST_GASP"));
-
-        assertEquals("LAST_GASP", criticos.poll(10, TimeUnit.SECONDS).datagrama.eventCode);
-    }
-
-    @Test
     @Order(Integer.MAX_VALUE)   // apaga IceStorm: va de ultima
     void sinIceStormLaEntregaAvisaSaturadoParaResponder503() throws Exception {
         try (Communicator otro = Util.initialize()) {
@@ -182,6 +172,5 @@ class EntregaIceStormTest {
                 Thread.sleep(50);
             }
         });
-        assertThrows(Entrega.Saturado.class, () -> entrega.entregarCritico(lectura("SM-0001", "LAST_GASP")));
     }
 }

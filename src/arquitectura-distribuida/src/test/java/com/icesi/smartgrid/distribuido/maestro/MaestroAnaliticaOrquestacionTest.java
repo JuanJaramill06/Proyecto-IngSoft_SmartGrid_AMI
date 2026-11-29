@@ -50,8 +50,8 @@ class MaestroAnaliticaOrquestacionTest {
         // confirmarla (nunca llama a addPartialResult). El resultado final debe tener
         // exactamente una fila por transformador, sin perder ni duplicar nada.
         List<Tarea> tareas = List.of(tarea("T-101", 1, 0, 100), tarea("T-102", 1, 0, 200));
-        ColaDeTareas cola = new ColaDeTareas(tareas, 10);
-        ColaDeTareas.Entrega tomadaPorElWorkerQueMuere = cola.obtenerTarea();
+        ColaTrabajos cola = new ColaTrabajosEnMemoria(tareas, 10);
+        ColaTrabajos.Entrega tomadaPorElWorkerQueMuere = cola.obtenerTarea();
         assertEquals("T-101", tomadaPorElWorkerQueMuere.tarea().transformerId());
         // No se confirma: el worker "murio" con la tarea en la mano.
 
@@ -64,7 +64,7 @@ class MaestroAnaliticaOrquestacionTest {
 
     @Test
     void rechazaNumeroDeWorkersNoPositivo() {
-        ColaDeTareas cola = new ColaDeTareas(List.of(), 1000);
+        ColaTrabajos cola = new ColaTrabajosEnMemoria(List.of(), 1000);
         assertThrows(IllegalArgumentException.class, () -> MaestroAnalitica.ejecutarConCola(cola, 0));
     }
 

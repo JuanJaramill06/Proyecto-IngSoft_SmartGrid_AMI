@@ -19,6 +19,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -122,6 +123,50 @@ class ConsumidorNucleoTest {
 
         assertEquals(List.of("SM-0099"), dlq, "AC-13-5: el mensaje corrupto termina en la DLQ");
         assertEquals(2, contar("SELECT count(*) FROM lectura WHERE meter_id IN ('SM-0001','SM-0002')"));
+    }
+
+    @Test
+    void laDeadLetterRealQuedaEnLaTablaNoEnUnTopicoSinSuscriptor() throws Exception {
+        // RF-30b: antes se publicaba en topic.lecturas.dlq (IceStorm descarta lo publicado en
+        // un tema sin suscriptor); ahora queda en lectura_descartada, sin depender de nadie.
+        var repositorio = new com.icesi.smartgrid.nucleo.persistencia.RepositorioLecturaDescartada(sql);
+        DeadLetterPostgres deadLetter = new DeadLetterPostgres(repositorio);
+        Instant t = Instant.parse("2025-05-02T00:00:00Z");
+        try (BuferLecturas bufer = new BuferLecturas(persistencia, deadLetter, 100, 1)) {
+            bufer.producir(lectura("SM-0099", "T-999", t, "VOLTAGE_SAG"));   // T-999 no existe
+            esperar(() -> bufer.enviadasADeadLetter() == 1);
+        }
+
+        assertEquals(1, repositorio.contar());
+        assertEquals(1L, contar("SELECT count(*) FROM lectura_descartada WHERE meter_id = 'SM-0099'"));
+    }
+
+    @Test
+    void cerrarConAlgoEnColaLoEscribeEnVezDePerderlo() throws Exception {
+        // Produce sin esperar a que los escritores alcancen a vaciar la cola: close() debe
+        // drenar lo que quede y escribirlo, no simplemente dejarlo ahi (antes se perdia).
+        Instant t = Instant.parse("2025-07-01T00:00:00Z");
+        try (BuferLecturas bufer = new BuferLecturas(persistencia, (l, m) -> { }, 2000, 1)) {
+            for (int i = 0; i < 1500; i++) {
+                bufer.producir(lectura(String.format("SM-%04d", i % 60 + 1), "T-101", t.plusSeconds(30L * (i / 60)),
+                        "NORMAL"));
+            }
+            // Sin esperar: close() (al salir del try-with-resources) debe encargarse del resto.
+        }
+
+        assertEquals(1500, contar("SELECT count(*) FROM lectura"), "nada se perdio al cerrar con la cola ocupada");
+    }
+
+    @Test
+    void unFalloDeConexionSeDistingueDeUnaFilaMala() {
+        var conexionCaida = new java.sql.SQLException("la base no responde", "08001");
+        var filaMala = new java.sql.SQLException("duplicado", "23505");
+
+        assertTrue(BuferLecturas.esFalloDeConexion(conexionCaida));
+        assertTrue(BuferLecturas.esFalloDeConexion(
+                new com.icesi.smartgrid.nucleo.persistencia.ErrorPersistencia("fallo", conexionCaida)));
+        assertFalse(BuferLecturas.esFalloDeConexion(filaMala));
+        assertFalse(BuferLecturas.esFalloDeConexion(new RuntimeException("sin causa SQL")));
     }
 
     @Test

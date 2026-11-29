@@ -2,6 +2,7 @@ package com.icesi.smartgrid.nucleo.dominio;
 
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -43,6 +44,12 @@ public final class TopologiaEnMemoria implements Topologia {
         return transformadoresPorId.containsKey(transformerId);
     }
 
+    @Override
+    public boolean medidorPerteneceATransformador(String meterId, String transformerId) {
+        Medidor medidor = medidoresPorId.get(meterId);
+        return medidor != null && medidor.transformerId().equals(transformerId);
+    }
+
     public Optional<Transformador> transformador(String transformerId) {
         return Optional.ofNullable(transformadoresPorId.get(transformerId));
     }
@@ -53,6 +60,16 @@ public final class TopologiaEnMemoria implements Topologia {
 
     public Optional<Medidor> medidor(String meterId) {
         return Optional.ofNullable(medidoresPorId.get(meterId));
+    }
+
+    /** Mapa (RF-32) y panel por zona (RF-35b): todos los transformadores cargados. */
+    public List<Transformador> transformadores() {
+        return List.copyOf(transformadoresPorId.values());
+    }
+
+    /** "Visualizar zonas asignadas" y el detalle de circuito: todos los circuitos cargados. */
+    public List<Circuito> circuitos() {
+        return List.copyOf(circuitosPorId.values());
     }
 
     /** RF-01b: circuito al que pertenece un transformador, para enriquecer el datagrama. */

@@ -6,7 +6,9 @@ import com.icesi.smartgrid.nucleo.dominio.TopologiaEnMemoria;
 import com.icesi.smartgrid.nucleo.dominio.Transformador;
 import com.icesi.smartgrid.nucleo.persistencia.EjecutorSql;
 import com.icesi.smartgrid.nucleo.persistencia.ErrorPersistencia;
+import com.icesi.smartgrid.nucleo.persistencia.RepositorioUsuarios;
 import com.icesi.smartgrid.servidor.red.ContextoRed;
+import com.icesi.smartgrid.servidor.sesion.AlmacenSesiones;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -34,6 +36,14 @@ class SaludControllerTest {
 
     @MockitoBean
     private ContextoRed contexto;
+
+    // ProxyProteccionApi (web, HandlerInterceptor) entra en el slice y pide estos dos beans;
+    // /salud no esta en sus reglas, asi que nunca se usan de verdad en estas pruebas.
+    @MockitoBean
+    private AlmacenSesiones sesiones;
+
+    @MockitoBean
+    private RepositorioUsuarios usuarios;
 
     private static TopologiaEnMemoria redPequena() {
         return new TopologiaEnMemoria(

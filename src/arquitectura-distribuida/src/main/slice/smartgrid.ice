@@ -83,9 +83,95 @@ module contrato
 
     // Reliable Messaging (13 §6): los criticos van TWOWAY al consumidor (localizado por
     // IceGrid). Si la llamada vuelve sin excepcion, el consumidor ya lo registro en
-    // inbox_critico (o ya lo tenia: es idempotente) y el receptor purga su outbox.
+    // inbox_critico (o ya lo tenia: es idempotente) y el receptor marca CONFIRMADO en su
+    // outbox (una purga periodica aparte borra lo CONFIRMADO con mas de un dia).
     interface ConsumidorCriticos
     {
         void enviarCritico(LecturaValidada lectura);
+    }
+
+    // -------------------------------------------------------------------------
+    // maestro-analitica / worker-balance (13 §9, RF-28/RF-29, D-20/D-21, AC-07-5/AC-13-4/9):
+    // Master-Worker + Separable Dependencies sobre Broker (ICE/IceGrid). El worker localiza al
+    // maestro SOLO por su identidad ("maestro-analitica"); si el maestro se reubica, el worker
+    // no cambia una linea (transparencia de localizacion del Broker). ColaTrabajos (el
+    // componente "cola-trabajos-balance" del Deployment.pdf) vive dentro del proceso del
+    // maestro; este contrato es su getTask()/addPartialResult() por invocacion ICE.
+    // -------------------------------------------------------------------------
+    struct ExtremoMedidor
+    {
+        string transformerId;
+        string meterId;
+        bool esMacro;
+        double minimoKwh;
+        double maximoKwh;
+        long lecturas;
+    }
+
+    sequence<ExtremoMedidor> ExtremosMedidor;
+
+    // Tarea autocontenida por (transformador, mes): el worker no vuelve a consultar la base.
+    struct TareaBalance
+    {
+        long entregaId;
+        string transformerId;
+        int mes;
+        ExtremoMedidor macro;
+        ExtremosMedidor medidores;
+    }
+
+    // hayTarea=false y masTrabajo=true: nada pendiente ahora mismo, el worker reintenta
+    // (equivalente a obtenerTarea() == null de ColaTrabajos). masTrabajo=false: ya no queda
+    // nada, el worker termina su bucle requestTask/processTask.
+    struct RespuestaTarea
+    {
+        bool hayTarea;
+        bool masTrabajo;
+        TareaBalance tarea;
+    }
+
+    struct ResultadoParcialBalance
+    {
+        long entregaId;
+        string transformerId;
+        int mes;
+        double energiaMacroKwh;
+        double energiaMedidoresKwh;
+        double perdidaKwh;
+        double perdidaPct;
+        string clase;   // ClaseRiesgo.name() (NORMAL / ALTO_RIESGO)
+    }
+
+    sequence<int> Meses;
+    sequence<string> Transformadores;
+
+    enum EstadoEjecucionBalance { SinEjecucion, EnCurso, Completada, Fallida }
+
+    struct EjecucionBalance
+    {
+        long numero;
+        EstadoEjecucionBalance estado;
+        string inicio;   // ISO-8601; "" si no existe (SinEjecucion)
+        string fin;      // ISO-8601; "" mientras EnCurso
+        long duracionMs;
+        long cpuMs;
+        long memoriaPicoMb;
+        int transformadoresCalculados;
+        int circuitosCalculados;
+        int sinDatos;   // transformadores sin macromedidor ese mes: se omiten, no se cuentan como calculados
+        int hallazgos;
+        string error;
+    }
+
+    // Identidad bien conocida: "maestro-analitica". servidor-aplicacion lo invoca para lanzar
+    // y consultar la corrida (RF-22/RF-24b); worker-balance le pide tareas y le devuelve
+    // parciales (RF-28/RF-29) por el mismo proxy, localizado una sola vez via IceGrid.
+    interface ServicioAnalitica
+    {
+        EjecucionBalance ejecutarAnio(int anio, Meses meses, Transformadores filtroTransformadores);
+        EjecucionBalance obtenerUltimaEjecucion();
+
+        RespuestaTarea obtenerTarea();
+        void confirmarParcial(ResultadoParcialBalance resultado);
     }
 }

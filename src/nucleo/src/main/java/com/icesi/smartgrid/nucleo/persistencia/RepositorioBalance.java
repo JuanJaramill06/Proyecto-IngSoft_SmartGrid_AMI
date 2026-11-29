@@ -5,7 +5,9 @@ import com.icesi.smartgrid.nucleo.dominio.ResultadoBalance;
 import com.icesi.smartgrid.nucleo.dominio.ResultadoBalanceCircuito;
 
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Resultados del balance de energia (spec 06; CUC "Persistir resultados de balance y
@@ -26,6 +28,52 @@ public class RepositorioBalance {
     }
 
     public enum TipoHallazgo { TRANSFORMADOR, CIRCUITO }
+
+    /** Una medicion mensual, ya ordenada por mes, para {@link #detectarRachas}. */
+    public record Medicion(int mes, ClaseRiesgo clase, double perdidaPct) {
+    }
+
+    /**
+     * D-13: racha de >= 3 meses CONSECUTIVOS en ALTO_RIESGO (un hueco o un mes NORMAL la
+     * corta). Unica implementacion de la regla (D-05, "misma logica en las dos arquitecturas"):
+     * antes estaba triplicada (aqui simplificada en {@code CalculadorBalance.esCriticoContinuo},
+     * en {@code MaestroAnalitica} y en el {@code ServicioBalance} del monolito, cada una por su
+     * lado); el monolito y el distribuido llaman a esta misma.
+     */
+    public static List<Hallazgo> detectarRachas(TipoHallazgo tipo, String entidadId, List<Medicion> ordenadas) {
+        List<Hallazgo> hallazgos = new java.util.ArrayList<>();
+        Integer inicio = null;
+        Integer mesAnterior = null;
+        List<Double> perdidasEnCurso = new java.util.ArrayList<>();
+
+        for (Medicion medicion : ordenadas) {
+            boolean continuaLaRachaAbierta = inicio != null && mesAnterior != null
+                    && medicion.mes() == mesAnterior + 1 && medicion.clase() == ClaseRiesgo.ALTO_RIESGO;
+            if (continuaLaRachaAbierta) {
+                perdidasEnCurso.add(medicion.perdidaPct());
+            } else {
+                cerrarRachaSiCalifica(hallazgos, tipo, entidadId, inicio, mesAnterior, perdidasEnCurso);
+                if (medicion.clase() == ClaseRiesgo.ALTO_RIESGO) {
+                    inicio = medicion.mes();
+                    perdidasEnCurso = new java.util.ArrayList<>(List.of(medicion.perdidaPct()));
+                } else {
+                    inicio = null;
+                    perdidasEnCurso = new java.util.ArrayList<>();
+                }
+            }
+            mesAnterior = medicion.mes();
+        }
+        cerrarRachaSiCalifica(hallazgos, tipo, entidadId, inicio, mesAnterior, perdidasEnCurso);
+        return hallazgos;
+    }
+
+    private static void cerrarRachaSiCalifica(List<Hallazgo> hallazgos, TipoHallazgo tipo, String entidadId,
+                                               Integer inicio, Integer fin, List<Double> perdidas) {
+        if (inicio != null && perdidas.size() >= 3) {
+            double media = perdidas.stream().mapToDouble(Double::doubleValue).average().orElse(0);
+            hallazgos.add(new Hallazgo(tipo, entidadId, inicio, fin, media));
+        }
+    }
 
     private static final String GUARDAR_TRANSFORMADOR =
             "INSERT INTO balance_mensual (transformer_id, mes, energia_macro, energia_medidores, perdida_kwh, "
@@ -112,6 +160,19 @@ public class RepositorioBalance {
                         fila.getDouble("perdida_kwh"),
                         fila.getDouble("perdida_pct"),
                         ClaseRiesgo.valueOf(fila.getString("clase"))));
+    }
+
+    /** Mapa (RF-32): la clase vigente de cada transformador es la de su mes mas reciente calculado. */
+    public Map<String, ClaseRiesgo> clasesVigentes() {
+        List<String[]> filas = sql.consultar(
+                "SELECT DISTINCT ON (transformer_id) transformer_id, clase FROM balance_mensual "
+                + "ORDER BY transformer_id, mes DESC",
+                fila -> new String[] {fila.getString(1), fila.getString(2)});
+        Map<String, ClaseRiesgo> resultado = new LinkedHashMap<>();
+        for (String[] fila : filas) {
+            resultado.put(fila[0], ClaseRiesgo.valueOf(fila[1]));
+        }
+        return resultado;
     }
 
     public List<ResultadoBalanceCircuito> circuitos() {

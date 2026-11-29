@@ -16,8 +16,6 @@ class CalculadorBalanceTest {
 
     private final CalculadorBalance calculador = new CalculadorBalance();
 
-    // --- energiaMensual / energiaInyectada ---
-
     @Test
     void energiaMensualEsMaximoMenosMinimo() {
         assertEquals(1000.0, calculador.energiaMensual(List.of(10_000.0, 10_500.0, 11_000.0)), 1e-9);

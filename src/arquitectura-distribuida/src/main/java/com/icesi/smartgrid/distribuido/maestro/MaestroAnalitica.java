@@ -1,7 +1,6 @@
 package com.icesi.smartgrid.distribuido.maestro;
 
 import com.icesi.smartgrid.nucleo.analitica.CalculadorBalance;
-import com.icesi.smartgrid.nucleo.dominio.ClaseRiesgo;
 import com.icesi.smartgrid.nucleo.dominio.ResultadoBalance;
 import com.icesi.smartgrid.nucleo.dominio.ResultadoBalanceCircuito;
 import com.icesi.smartgrid.nucleo.dominio.TopologiaEnMemoria;
@@ -15,7 +14,6 @@ import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -71,7 +69,7 @@ public final class MaestroAnalitica {
 
     /**
      * {@code getTask}/{@code addPartialResult}/{@code processPartialResult} (13 §9): lanza
-     * {@code numWorkers} hilos de {@code worker-balance} contra una {@link ColaDeTareas}
+     * {@code numWorkers} hilos de {@code worker-balance} contra una {@link ColaTrabajos}
      * compartida, espera a que se procesen todas (reasignando las que un worker no confirme,
      * RF-29) y consolida por circuito ({@code consolidador-circuitos}, el <i>reduce</i> que la
      * dependencia cruzada entre transformadores de un mismo circuito saca de los workers).
@@ -82,7 +80,7 @@ public final class MaestroAnalitica {
      */
     public static ResultadoMes ejecutarMes(int mes, List<Tarea> tareas, int numWorkers,
                                             TopologiaEnMemoria topologia, long plazoReasignacionMs) {
-        ColaDeTareas cola = new ColaDeTareas(tareas, plazoReasignacionMs);
+        ColaTrabajos cola = new ColaTrabajosEnMemoria(tareas, plazoReasignacionMs);
         List<ResultadoBalance> resultados = ejecutarConCola(cola, numWorkers);
         return new ResultadoMes(mes, resultados, consolidarPorCircuito(mes, resultados, topologia));
     }
@@ -90,10 +88,10 @@ public final class MaestroAnalitica {
     /**
      * La parte de {@code ejecutarMes} que lanza los workers contra una cola ya construida, sin
      * consolidar por circuito. Separado para que las pruebas de RF-29/AC-07-3 puedan preparar
-     * la {@link ColaDeTareas} a mano (por ejemplo, tomar una entrega y no confirmarla, como si
+     * la {@link ColaTrabajos} a mano (por ejemplo, tomar una entrega y no confirmarla, como si
      * ese worker se hubiera caido) antes de lanzar la corrida real.
      */
-    static List<ResultadoBalance> ejecutarConCola(ColaDeTareas cola, int numWorkers) {
+    static List<ResultadoBalance> ejecutarConCola(ColaTrabajos cola, int numWorkers) {
         if (numWorkers <= 0) {
             throw new IllegalArgumentException("numWorkers debe ser mayor que 0");
         }
@@ -115,9 +113,13 @@ public final class MaestroAnalitica {
         return List.copyOf(resultados);
     }
 
-    /** {@code consolidador-circuitos}: agrupa los resultados por transformador en su circuito. */
-    private static List<ResultadoBalanceCircuito> consolidarPorCircuito(int mes, List<ResultadoBalance> resultados,
-                                                                          TopologiaEnMemoria topologia) {
+    /**
+     * {@code consolidador-circuitos}: agrupa los resultados por transformador en su circuito.
+     * Visible al paquete: {@code ServicioAnaliticaIce} la reusa cuando los workers son externos
+     * (ICE) y ella misma arma la lista de {@link ResultadoBalance} via {@code confirmarParcial}.
+     */
+    static List<ResultadoBalanceCircuito> consolidarPorCircuito(int mes, List<ResultadoBalance> resultados,
+                                                                  TopologiaEnMemoria topologia) {
         Map<String, List<ResultadoBalance>> porCircuito = new LinkedHashMap<>();
         for (ResultadoBalance resultado : resultados) {
             topologia.circuitoDelTransformador(resultado.transformerId())
@@ -187,36 +189,6 @@ public final class MaestroAnalitica {
         return new ResultadoAnio(resultadosPorMes, calcularHallazgos(resultadosPorMes));
     }
 
-    /** {@code escritor-resultados}: persiste transformadores, circuitos y hallazgos de la corrida. */
-    public static void persistir(ResultadoAnio resultado, RepositorioBalance repositorio) {
-        for (ResultadoMes mes : resultado.meses()) {
-            repositorio.guardarTransformadores(mes.transformadores());
-            repositorio.guardarCircuitos(mes.circuitos());
-        }
-        repositorio.reemplazarHallazgos(resultado.hallazgos());
-    }
-
-    /**
-     * RF-24b (modo demo): conserva solo los primeros {@code limite} transformadores distintos
-     * (en el orden en que aparecen) para una corrida chica en vivo, ademas de la corrida del
-     * ano completo ya medida.
-     */
-    public static List<ExtremosMedidor> limitarATransformadores(List<ExtremosMedidor> extremosDelMes, int limite) {
-        if (limite <= 0) {
-            throw new IllegalArgumentException("limite debe ser mayor que 0");
-        }
-        Set<String> admitidos = new LinkedHashSet<>();
-        List<ExtremosMedidor> resultado = new ArrayList<>();
-        for (ExtremosMedidor extremo : extremosDelMes) {
-            if (!admitidos.contains(extremo.transformerId()) && admitidos.size() >= limite) {
-                continue;
-            }
-            admitidos.add(extremo.transformerId());
-            resultado.add(extremo);
-        }
-        return resultado;
-    }
-
     /** Visible al paquete para que las pruebas cubran los hallazgos sin necesitar una base. */
     static List<Hallazgo> calcularHallazgos(List<ResultadoMes> resultadosPorMes) {
         List<Hallazgo> hallazgos = new ArrayList<>();
@@ -234,11 +206,11 @@ public final class MaestroAnalitica {
         }
         List<Hallazgo> hallazgos = new ArrayList<>();
         for (Map.Entry<String, List<ResultadoBalance>> entrada : porTransformador.entrySet()) {
-            List<Medicion> ordenadas = entrada.getValue().stream()
+            List<RepositorioBalance.Medicion> ordenadas = entrada.getValue().stream()
                     .sorted(Comparator.comparingInt(ResultadoBalance::mes))
-                    .map(r -> new Medicion(r.mes(), r.clase(), r.perdidaPct()))
+                    .map(r -> new RepositorioBalance.Medicion(r.mes(), r.clase(), r.perdidaPct()))
                     .toList();
-            hallazgos.addAll(detectarRachas(TipoHallazgo.TRANSFORMADOR, entrada.getKey(), ordenadas));
+            hallazgos.addAll(RepositorioBalance.detectarRachas(TipoHallazgo.TRANSFORMADOR, entrada.getKey(), ordenadas));
         }
         return hallazgos;
     }
@@ -252,51 +224,12 @@ public final class MaestroAnalitica {
         }
         List<Hallazgo> hallazgos = new ArrayList<>();
         for (Map.Entry<String, List<ResultadoBalanceCircuito>> entrada : porCircuito.entrySet()) {
-            List<Medicion> ordenadas = entrada.getValue().stream()
+            List<RepositorioBalance.Medicion> ordenadas = entrada.getValue().stream()
                     .sorted(Comparator.comparingInt(ResultadoBalanceCircuito::mes))
-                    .map(r -> new Medicion(r.mes(), r.clase(), r.perdidaPct()))
+                    .map(r -> new RepositorioBalance.Medicion(r.mes(), r.clase(), r.perdidaPct()))
                     .toList();
-            hallazgos.addAll(detectarRachas(TipoHallazgo.CIRCUITO, entrada.getKey(), ordenadas));
+            hallazgos.addAll(RepositorioBalance.detectarRachas(TipoHallazgo.CIRCUITO, entrada.getKey(), ordenadas));
         }
         return hallazgos;
-    }
-
-    private record Medicion(int mes, ClaseRiesgo clase, double perdidaPct) {
-    }
-
-    /** D-13: racha de >= 3 meses consecutivos en ALTO_RIESGO (un hueco o un mes NORMAL la corta). */
-    private static List<Hallazgo> detectarRachas(TipoHallazgo tipo, String entidadId, List<Medicion> ordenadas) {
-        List<Hallazgo> hallazgos = new ArrayList<>();
-        Integer inicio = null;
-        Integer mesAnterior = null;
-        List<Double> perdidasEnCurso = new ArrayList<>();
-
-        for (Medicion medicion : ordenadas) {
-            boolean continuaLaRachaAbierta = inicio != null && mesAnterior != null
-                    && medicion.mes() == mesAnterior + 1 && medicion.clase() == ClaseRiesgo.ALTO_RIESGO;
-            if (continuaLaRachaAbierta) {
-                perdidasEnCurso.add(medicion.perdidaPct());
-            } else {
-                cerrarRachaSiCalifica(hallazgos, tipo, entidadId, inicio, mesAnterior, perdidasEnCurso);
-                if (medicion.clase() == ClaseRiesgo.ALTO_RIESGO) {
-                    inicio = medicion.mes();
-                    perdidasEnCurso = new ArrayList<>(List.of(medicion.perdidaPct()));
-                } else {
-                    inicio = null;
-                    perdidasEnCurso = new ArrayList<>();
-                }
-            }
-            mesAnterior = medicion.mes();
-        }
-        cerrarRachaSiCalifica(hallazgos, tipo, entidadId, inicio, mesAnterior, perdidasEnCurso);
-        return hallazgos;
-    }
-
-    private static void cerrarRachaSiCalifica(List<Hallazgo> hallazgos, TipoHallazgo tipo, String entidadId,
-                                                Integer inicio, Integer fin, List<Double> perdidas) {
-        if (inicio != null && perdidas.size() >= 3) {
-            double media = perdidas.stream().mapToDouble(Double::doubleValue).average().orElse(0);
-            hallazgos.add(new Hallazgo(tipo, entidadId, inicio, fin, media));
-        }
     }
 }

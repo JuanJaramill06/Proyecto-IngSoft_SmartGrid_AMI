@@ -204,6 +204,39 @@ class ValidadorTest {
         assertTrue(errores.get(0).contains("no existe en la topologia"));
     }
 
+    private Validador validadorConTopologiaReal() {
+        TopologiaEnMemoria topologia = new TopologiaEnMemoria(
+                List.of(new Circuito("MT-01", "Norte", "Comuna 2")),
+                List.of(new Transformador("T-101", "T101", "MT-01", 3.46, -76.51, "Comuna 2"),
+                        new Transformador("T-102", "T102", "MT-01", 3.46, -76.51, "Comuna 2")),
+                List.of(new Medidor("MACRO-T-101", "T-101", true), new Medidor("SM-0001", "T-101", false)));
+        return new Validador(topologia, CatalogoEventos.porDefecto(), () -> AHORA);
+    }
+
+    @Test
+    void unMedidorInventadoSeRechaza() {
+        Datagrama datagrama = Datagrama.deContrato("SM-9999", "T-101", AHORA, 119.6, 0.863, 4411.13, CatalogoEventos.NORMAL);
+        List<String> errores = validadorConTopologiaReal().validar(datagrama);
+        assertEquals(1, errores.size());
+        assertTrue(errores.get(0).contains("no existe o no pertenece"));
+    }
+
+    @Test
+    void unMedidorRealPeroDeOtroTransformadorSeRechaza() {
+        // SM-0001 es real, pero de T-101, no de T-102.
+        Datagrama datagrama = Datagrama.deContrato("SM-0001", "T-102", AHORA, 119.6, 0.863, 4411.13, CatalogoEventos.NORMAL);
+        List<String> errores = validadorConTopologiaReal().validar(datagrama);
+        assertEquals(1, errores.size());
+        assertTrue(errores.get(0).contains("no existe o no pertenece"));
+    }
+
+    @Test
+    void unTerminalDeCampoNoNecesitaMedidorRegistrado() {
+        // TERM-xxx no tiene fila en medidor (no es un medidor fijo): no aplica esta regla.
+        Datagrama datagrama = Datagrama.deContrato("TERM-001", "T-101", AHORA, 119.6, 0.863, 4411.13, CatalogoEventos.NORMAL);
+        assertEquals(List.of(), validadorConTopologiaReal().validar(datagrama));
+    }
+
     @Test
     void caso15DeAC011TimestampNulo() {
         Datagrama datagrama = new Datagrama("SM-0001", "T-101", null, 119.6, 0.863, 4411.13, CatalogoEventos.NORMAL, null, null);

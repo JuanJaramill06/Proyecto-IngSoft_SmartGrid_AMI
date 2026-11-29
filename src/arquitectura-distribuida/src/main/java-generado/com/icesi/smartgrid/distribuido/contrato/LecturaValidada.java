@@ -199,5 +199,5 @@ public class LecturaValidada implements java.lang.Cloneable,
     private static final LecturaValidada _nullMarshalValue = new LecturaValidada();
 
     /** @hidden */
-    public static final long serialVersionUID = -1136244238L;
+    public static final long serialVersionUID = 5500811257642895858L;
 }

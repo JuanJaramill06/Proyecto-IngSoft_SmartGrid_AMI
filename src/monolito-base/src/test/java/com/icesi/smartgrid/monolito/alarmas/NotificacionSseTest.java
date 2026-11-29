@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
@@ -28,9 +29,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class NotificacionSseTest {
 
+    private static final String CLAVE_MEDIDORES = "clave-medidores-prueba";
+
     @DynamicPropertySource
     static void baseDeDatos(DynamicPropertyRegistry propiedades) {
         BaseDatosEmbebida.registrar(propiedades);
+        propiedades.add("SMARTGRID_CLAVE_MEDIDORES", () -> CLAVE_MEDIDORES);
     }
 
     @LocalServerPort
@@ -51,15 +55,30 @@ class NotificacionSseTest {
                  "active_power":0,"cumulative_kwh":10,"event_code":"TAMPER_ALARM"}""".formatted(meter, trafo, ts);
         return http.send(HttpRequest.newBuilder(uri("/api/datagramas"))
                         .header("Content-Type", "application/json")
+                        .header("X-Device-Key", CLAVE_MEDIDORES)
                         .POST(HttpRequest.BodyPublishers.ofString(cuerpo)).build(),
                 HttpResponse.BodyHandlers.discarding()).statusCode();
     }
 
+    /** Inserta un OPERADOR y devuelve su token (ProxyProteccionApi exige sesion en /api/alarmas, RF-31). */
+    private String tokenOperador() throws Exception {
+        BaseDatosEmbebida.ejecutar("INSERT INTO usuario (nombre, hash_clave, rol) VALUES ('op-sse', '"
+                + new BCryptPasswordEncoder().encode("clave-segura") + "', 'OPERADOR')");
+        String cuerpo = http.send(HttpRequest.newBuilder(uri("/api/auth/login"))
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString("{\"nombre\":\"op-sse\",\"clave\":\"clave-segura\"}"))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString()).body();
+        return cuerpo.replaceAll(".*\"token\":\"([^\"]+)\".*", "$1");
+    }
+
     @Test
     void elOperadorVeLaAlarmaDeSuZonaEnTiempoReal() throws Exception {
+        String token = tokenOperador();
         int antes = sujeto.cantidadObservadores();
         CompletableFuture<HttpResponse<Stream<String>>> suscripcion = http.sendAsync(
-                HttpRequest.newBuilder(uri("/api/alarmas/stream?circuitos=MT-02")).timeout(Duration.ofSeconds(30)).build(),
+                HttpRequest.newBuilder(uri("/api/alarmas/stream?circuitos=MT-02"))
+                        .header("Authorization", "Bearer " + token).timeout(Duration.ofSeconds(30)).build(),
                 HttpResponse.BodyHandlers.ofLines());
         esperarHasta(() -> sujeto.cantidadObservadores() > antes);
 

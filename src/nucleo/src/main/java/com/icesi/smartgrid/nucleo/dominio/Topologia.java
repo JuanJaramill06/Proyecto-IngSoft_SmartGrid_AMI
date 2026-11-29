@@ -8,4 +8,14 @@ package com.icesi.smartgrid.nucleo.dominio;
 public interface Topologia {
 
     boolean existeTransformador(String transformerId);
+
+    /**
+     * @return si {@code meterId} es un medidor o macromedidor fijo registrado bajo ESE
+     * transformador. Metodo {@code default} (permisivo) para que {@link Topologia} siga siendo
+     * una interfaz funcional de un solo metodo donde ya se usa como lambda en pruebas que no
+     * necesitan esta regla.
+     */
+    default boolean medidorPerteneceATransformador(String meterId, String transformerId) {
+        return true;
+    }
 }

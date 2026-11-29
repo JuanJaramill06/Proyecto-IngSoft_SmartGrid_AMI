@@ -26,12 +26,18 @@ spring:
 smartgrid:
   balance:
     anio: ${SMARTGRID_ANIO_BALANCE:2025}
-    # 3 workers en el diagrama de despliegue (spec 07/10); configurable para E6 (1/2/3 workers).
-    workers: ${SMARTGRID_BALANCE_WORKERS:3}
+  ice:
+    # Broker (D-20/D-21): locator de IceGrid hacia maestro-analitica. D-24/D-25: por variable
+    # de entorno siempre, nunca localhost fijo en una corrida oficial.
+    locator: ${SMARTGRID_ICE_LOCATOR:SmartGridIceGrid/Locator:tcp -h 127.0.0.1 -p 4061}
+    maestro: ${SMARTGRID_ICE_MAESTRO:maestro-analitica}
   cargas:
     # Carpeta con listado_red.sql (spec 08, RF-09): se ejecuta con psql, que hace el COPY
     # dentro del contenedor de Postgres (lee /datos alla, no en este servicio).
     sql-dir: ${SMARTGRID_CARGAS_SQL_DIR:db/cargas}
+    # RF-09b: donde vive el dataset que este servicio SI lee por Java (carga de historicos);
+    # el archivo que llega en la peticion se limita a esta carpeta (nunca fuera de ella).
+    datos-dir: ${SMARTGRID_CARGAS_DATOS_DIR:/datos}
 
 logging:
   structured:

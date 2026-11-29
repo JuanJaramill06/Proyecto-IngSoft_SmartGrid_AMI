@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class ColaDeTareasTest {
+class ColaTrabajosEnMemoriaTest {
 
     private Tarea tarea(String transformerId) {
         ExtremosMedidor macro = new ExtremosMedidor(transformerId, "MACRO-" + transformerId, true, 0, 100, 2);
@@ -20,10 +20,10 @@ class ColaDeTareasTest {
 
     @Test
     void entregaCadaTareaUnaSolaVez() {
-        ColaDeTareas cola = new ColaDeTareas(List.of(tarea("T-101"), tarea("T-102")), 1000);
+        ColaTrabajos cola = new ColaTrabajosEnMemoria(List.of(tarea("T-101"), tarea("T-102")), 1000);
 
-        ColaDeTareas.Entrega primera = cola.obtenerTarea();
-        ColaDeTareas.Entrega segunda = cola.obtenerTarea();
+        ColaTrabajos.Entrega primera = cola.obtenerTarea();
+        ColaTrabajos.Entrega segunda = cola.obtenerTarea();
 
         assertEquals("T-101", primera.tarea().transformerId());
         assertEquals("T-102", segunda.tarea().transformerId());
@@ -32,8 +32,8 @@ class ColaDeTareasTest {
 
     @Test
     void confirmarTareaLaSacaDeEnCurso() {
-        ColaDeTareas cola = new ColaDeTareas(List.of(tarea("T-101")), 1000);
-        ColaDeTareas.Entrega entrega = cola.obtenerTarea();
+        ColaTrabajos cola = new ColaTrabajosEnMemoria(List.of(tarea("T-101")), 1000);
+        ColaTrabajos.Entrega entrega = cola.obtenerTarea();
 
         cola.confirmarTarea(entrega.id());
 
@@ -42,21 +42,21 @@ class ColaDeTareasTest {
 
     @Test
     void unaTareaSinConfirmarSeReasignaTrasElPlazo() throws InterruptedException {
-        ColaDeTareas cola = new ColaDeTareas(List.of(tarea("T-101")), 5);
-        ColaDeTareas.Entrega original = cola.obtenerTarea();
+        ColaTrabajos cola = new ColaTrabajosEnMemoria(List.of(tarea("T-101")), 5);
+        ColaTrabajos.Entrega original = cola.obtenerTarea();
         assertNull(cola.obtenerTarea());
 
         Thread.sleep(20);
         int reasignadas = cola.reasignarVencidas();
 
         assertEquals(1, reasignadas);
-        ColaDeTareas.Entrega reasignada = cola.obtenerTarea();
+        ColaTrabajos.Entrega reasignada = cola.obtenerTarea();
         assertEquals(original.tarea().transformerId(), reasignada.tarea().transformerId());
     }
 
     @Test
     void reasignarVencidasNoTocaLasQueAunTienenPlazo() {
-        ColaDeTareas cola = new ColaDeTareas(List.of(tarea("T-101")), 60_000);
+        ColaTrabajos cola = new ColaTrabajosEnMemoria(List.of(tarea("T-101")), 60_000);
         cola.obtenerTarea();
 
         assertEquals(0, cola.reasignarVencidas());
@@ -65,12 +65,12 @@ class ColaDeTareasTest {
 
     @Test
     void rechazaPlazoNoPositivo() {
-        assertThrows(IllegalArgumentException.class, () -> new ColaDeTareas(List.of(), 0));
+        assertThrows(IllegalArgumentException.class, () -> new ColaTrabajosEnMemoria(List.of(), 0));
     }
 
     @Test
     void colaVaciaNoTieneTareasPendientes() {
-        ColaDeTareas cola = new ColaDeTareas(List.of(), 1000);
+        ColaTrabajos cola = new ColaTrabajosEnMemoria(List.of(), 1000);
         assertFalse(cola.quedanTareas());
         assertNull(cola.obtenerTarea());
     }

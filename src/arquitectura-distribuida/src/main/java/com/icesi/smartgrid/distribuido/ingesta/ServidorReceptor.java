@@ -2,6 +2,7 @@ package com.icesi.smartgrid.distribuido.ingesta;
 
 import com.icesi.smartgrid.distribuido.comun.FuenteDatos;
 import com.icesi.smartgrid.distribuido.contrato.ConsumidorCriticosPrx;
+import com.icesi.smartgrid.nucleo.dominio.ClavesDispositivo;
 import com.icesi.smartgrid.nucleo.persistencia.EjecutorSql;
 import com.icesi.smartgrid.nucleo.persistencia.RepositorioCatalogo;
 import com.icesi.smartgrid.nucleo.persistencia.RepositorioTopologia;
@@ -92,7 +93,10 @@ public final class ServidorReceptor {
                 .ice_invocationTimeout(propiedades.getPropertyAsIntWithDefault("SmartGrid.Criticos.TimeoutMs", 2000));
         EmisorConfiable emisor = new EmisorConfiable(new RepositorioOutbox(sql), EmisorConfiable.Destino.porIce(consumidor))
                 .reintentarCada(propiedades.getPropertyAsIntWithDefault("SmartGrid.Criticos.ReintentoMs", 2000),
-                        TimeUnit.MILLISECONDS);
+                        TimeUnit.MILLISECONDS)
+                // La tabla outbox_critico no se borra sola: purga lo CONFIRMADO de hace un dia,
+                // revisando cada hora (deja margen de auditoria antes de borrar).
+                .purgarConfirmadosCada(1, TimeUnit.HOURS, java.time.Duration.ofDays(1));
         Ingesta real = new ServicioIngestaReal(red, new EntregaReceptor(new EntregaIceStorm(topicos), emisor));
         Ingesta protegido = new ProxyProteccionIngesta(real, ClavesDispositivo.delEntorno(entorno));
         PoolValidacion pool = new PoolValidacion(protegido,

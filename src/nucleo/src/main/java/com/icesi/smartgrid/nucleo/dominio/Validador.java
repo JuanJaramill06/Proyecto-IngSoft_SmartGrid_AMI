@@ -53,9 +53,21 @@ public final class Validador {
         return catalogo.esCritico(datagrama.eventCode());
     }
 
+    /**
+     * Spec 01: ademas del patron, un medidor o macromedidor fijo (no un terminal de campo, que
+     * no tiene fila propia en {@code medidor}, ver TipoDispositivo) debe existir en la topologia
+     * y pertenecer al transformador que declara el datagrama; si no, el balance quedaria sucio
+     * con un medidor ajeno o inventado.
+     */
     private void validarMeterId(Datagrama datagrama, List<String> errores) {
-        if (TipoDispositivo.deducir(datagrama.meterId()) == null) {
+        TipoDispositivo tipo = TipoDispositivo.deducir(datagrama.meterId());
+        if (tipo == null) {
             errores.add("meter_id no respeta ningun patron del contrato: " + datagrama.meterId());
+            return;
+        }
+        boolean esMedidorFijo = tipo == TipoDispositivo.SMART_METER || tipo == TipoDispositivo.MACROMEDIDOR;
+        if (esMedidorFijo && !topologia.medidorPerteneceATransformador(datagrama.meterId(), datagrama.transformerId())) {
+            errores.add("meter_id no existe o no pertenece a " + datagrama.transformerId() + ": " + datagrama.meterId());
         }
     }
 

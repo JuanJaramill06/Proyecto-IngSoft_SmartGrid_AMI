@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
@@ -43,7 +44,7 @@ class ServicioCargaHistoricosTest {
     }
 
     private ServicioCargaHistoricos servicio() {
-        return new ServicioCargaHistoricos(lecturas, bitacora);
+        return new ServicioCargaHistoricos(lecturas, bitacora, carpeta.toString());
     }
 
     private Path escribirCsv(String... lineas) throws IOException {
@@ -95,6 +96,17 @@ class ServicioCargaHistoricosTest {
         assertEquals(Estado.FALLIDA, fin.estado());
         verify(bitacora).fallar(1L, 0, 0);
         verify(lecturas, never()).insertarLote(org.mockito.ArgumentMatchers.anyCollection());
+    }
+
+    @Test
+    void unArchivoFueraDeLaCarpetaDeDatosSeRechaza() {
+        ServicioCargaHistoricos servicio = servicio();
+
+        assertThrows(IllegalArgumentException.class,
+                () -> servicio.lanzar(new Solicitud("/etc/passwd", null)));
+        assertThrows(IllegalArgumentException.class,
+                () -> servicio.lanzar(new Solicitud(carpeta.resolve("../fuera.csv").toString(), null)));
+        verify(bitacora, never()).iniciar(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
     }
 
     @Test

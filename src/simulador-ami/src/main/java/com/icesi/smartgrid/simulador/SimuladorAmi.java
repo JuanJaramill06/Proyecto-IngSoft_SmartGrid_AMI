@@ -1,9 +1,12 @@
 package com.icesi.smartgrid.simulador;
 
 import com.icesi.smartgrid.nucleo.dominio.Datagrama;
+import com.icesi.smartgrid.nucleo.dominio.TipoDispositivo;
 
 import java.nio.file.Path;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -20,7 +23,14 @@ public final class SimuladorAmi {
     public static void main(String[] args) {
         ParametrosSimulacion parametros = ParametrosSimulacion.deArgumentos(args);
         RedInestable redInestable = new RedInestable(parametros.pctRedInestable(), parametros.semilla(), 200);
-        ClienteEnvio cliente = new ClienteEnvio(parametros.destino(), redInestable, 5, 50);
+        // Claves de dispositivo (spec 08): las mismas variables que usa el monolito/distribuido,
+        // una por tipo (un mismo simulador puede mezclar medidores, macros y terminales).
+        Map<TipoDispositivo, String> clavesPorTipo = new EnumMap<>(TipoDispositivo.class);
+        clavesPorTipo.put(TipoDispositivo.SMART_METER, System.getenv("SMARTGRID_CLAVE_MEDIDORES"));
+        clavesPorTipo.put(TipoDispositivo.MACROMEDIDOR, System.getenv("SMARTGRID_CLAVE_MACROS"));
+        clavesPorTipo.put(TipoDispositivo.TERMINAL_CAMPO, System.getenv("SMARTGRID_CLAVE_TERMINALES"));
+        String claveCuadrillas = System.getenv("SMARTGRID_CLAVE_CUADRILLAS");
+        ClienteEnvio cliente = new ClienteEnvio(parametros.destino(), redInestable, 5, 50, clavesPorTipo, claveCuadrillas);
         Path rutaMetricas = Path.of("metricas", "envios-" + parametros.idCorrida() + ".csv");
 
         ReporteCorrida reporte = ejecutar(parametros, cliente, rutaMetricas);

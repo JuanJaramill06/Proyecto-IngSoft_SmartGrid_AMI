@@ -215,5 +215,5 @@ public class Datagrama implements java.lang.Cloneable,
     private static final Datagrama _nullMarshalValue = new Datagrama();
 
     /** @hidden */
-    public static final long serialVersionUID = 675969505L;
+    public static final long serialVersionUID = -6380601880958305823L;
 }

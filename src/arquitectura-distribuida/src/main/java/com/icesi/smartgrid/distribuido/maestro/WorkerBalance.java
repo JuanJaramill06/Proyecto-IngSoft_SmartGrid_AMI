@@ -38,10 +38,10 @@ public class WorkerBalance {
      *
      * @return cuantas tareas proceso este worker
      */
-    public int ejecutar(ColaDeTareas cola, java.util.function.Consumer<ResultadoBalance> addPartialResult) {
+    public int ejecutar(ColaTrabajos cola, java.util.function.Consumer<ResultadoBalance> addPartialResult) {
         int procesadas = 0;
         while (cola.quedanTareas()) {
-            ColaDeTareas.Entrega entrega = cola.obtenerTarea();
+            ColaTrabajos.Entrega entrega = cola.obtenerTarea();
             if (entrega == null) {
                 dormirBreve();
                 continue;

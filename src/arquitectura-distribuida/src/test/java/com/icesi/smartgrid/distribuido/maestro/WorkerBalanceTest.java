@@ -47,7 +47,7 @@ class WorkerBalanceTest {
     void ejecutarProcesaTodasLasTareasDeLaColaYNotificaCadaResultado() {
         ExtremosMedidor macro1 = new ExtremosMedidor("T-101", "MACRO-T-101", true, 0, 100, 2);
         ExtremosMedidor macro2 = new ExtremosMedidor("T-102", "MACRO-T-102", true, 0, 200, 2);
-        ColaDeTareas cola = new ColaDeTareas(List.of(
+        ColaTrabajos cola = new ColaTrabajosEnMemoria(List.of(
                 new Tarea("T-101", 1, macro1, List.of()),
                 new Tarea("T-102", 1, macro2, List.of())), 60_000);
         List<ResultadoBalance> recibidos = new ArrayList<>();

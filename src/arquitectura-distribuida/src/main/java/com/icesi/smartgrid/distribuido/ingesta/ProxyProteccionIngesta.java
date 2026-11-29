@@ -2,6 +2,7 @@ package com.icesi.smartgrid.distribuido.ingesta;
 
 import com.icesi.smartgrid.distribuido.contrato.Datagrama;
 import com.icesi.smartgrid.distribuido.contrato.Respuesta;
+import com.icesi.smartgrid.nucleo.dominio.ClavesDispositivo;
 
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -37,8 +38,14 @@ public class ProxyProteccionIngesta implements Ingesta {
 
     @Override
     public Respuesta enviarDatagrama(String claveDispositivo, Datagrama datagrama) {
-        if (datagrama == null || !claves.validaParaDispositivo(datagrama.meterId, claveDispositivo)) {
-            return rechazar(datagrama == null ? null : datagrama.meterId);
+        if (datagrama == null) {
+            return rechazar(null);
+        }
+        // Sin meter_id no hay nada que autenticar: se deja pasar para que el Original lo
+        // rechace con el motivo real ("meter_id es obligatorio", RF-01), no con un 401 que lo
+        // esconde y nunca persiste nada de todos modos.
+        if (tieneMeterId(datagrama.meterId) && !claves.validaParaDispositivo(datagrama.meterId, claveDispositivo)) {
+            return rechazar(datagrama.meterId);
         }
         delegados.incrementAndGet();
         return original.enviarDatagrama(claveDispositivo, datagrama);
@@ -46,15 +53,23 @@ public class ProxyProteccionIngesta implements Ingesta {
 
     @Override
     public Respuesta enviarEvento(String claveDispositivo, Datagrama evento, String origen, String descripcion) {
-        // Una cuadrilla usa su propia clave; una terminal, la de su tipo de dispositivo.
-        boolean autorizado = evento != null && ("CUADRILLA".equals(origen)
-                ? claves.validaParaCuadrilla(claveDispositivo)
-                : claves.validaParaDispositivo(evento.meterId, claveDispositivo));
-        if (!autorizado) {
-            return rechazar(evento == null ? null : evento.meterId);
+        if (evento == null) {
+            return rechazar(null);
+        }
+        // Una cuadrilla usa su propia clave (no depende de meter_id); una terminal, la de su tipo.
+        if ("CUADRILLA".equals(origen)) {
+            if (!claves.validaParaCuadrilla(claveDispositivo)) {
+                return rechazar(evento.meterId);
+            }
+        } else if (tieneMeterId(evento.meterId) && !claves.validaParaDispositivo(evento.meterId, claveDispositivo)) {
+            return rechazar(evento.meterId);
         }
         delegados.incrementAndGet();
         return original.enviarEvento(claveDispositivo, evento, origen, descripcion);
+    }
+
+    private static boolean tieneMeterId(String meterId) {
+        return meterId != null && !meterId.isBlank();
     }
 
     private Respuesta rechazar(String meterId) {

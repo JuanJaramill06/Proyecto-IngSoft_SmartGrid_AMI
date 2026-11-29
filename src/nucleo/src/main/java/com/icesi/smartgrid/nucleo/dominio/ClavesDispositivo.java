@@ -1,6 +1,4 @@
-package com.icesi.smartgrid.distribuido.ingesta;
-
-import com.icesi.smartgrid.nucleo.dominio.TipoDispositivo;
+package com.icesi.smartgrid.nucleo.dominio;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -10,14 +8,16 @@ import java.util.Optional;
 
 /**
  * Credenciales de dispositivo por tipo (spec 08: "los dispositivos se autentican con una clave
- * de dispositivo por tipo, configurada por variable de entorno"). Sin valores por defecto:
- * si falta una clave, ese tipo de dispositivo no puede enviar (RNF-02).
+ * de dispositivo por tipo, configurada por variable de entorno"). Sin valores por defecto: si
+ * falta una clave, ese tipo de dispositivo no puede enviar (RNF-02). Sin dependencias de Spring
+ * ni de ICE: la usan por igual {@code monolito-base} (HTTP, {@code ProxyProteccionIngesta}
+ * propio) y {@code arquitectura-distribuida} (ICE, su {@code ProxyProteccionIngesta}), RF-13.
  *
  * <ul>
  *   <li>{@code SMARTGRID_CLAVE_MEDIDORES}: Smart Meters ({@code SM-})</li>
  *   <li>{@code SMARTGRID_CLAVE_MACROS}: macromedidores ({@code MACRO-T-})</li>
  *   <li>{@code SMARTGRID_CLAVE_TERMINALES}: terminales de campo ({@code TERM-})</li>
- *   <li>{@code SMARTGRID_CLAVE_CUADRILLAS}: reportes de cuadrilla ({@code POST evento} con origen CUADRILLA)</li>
+ *   <li>{@code SMARTGRID_CLAVE_CUADRILLAS}: reportes de cuadrilla ({@code POST /api/eventos} con origen CUADRILLA)</li>
  * </ul>
  */
 public final class ClavesDispositivo {

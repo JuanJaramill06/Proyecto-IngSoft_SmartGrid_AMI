@@ -1,12 +1,10 @@
 package com.icesi.smartgrid.distribuido.maestro;
 
 import com.icesi.smartgrid.nucleo.analitica.CalculadorBalance;
-import com.icesi.smartgrid.nucleo.dominio.ClaseRiesgo;
 import com.icesi.smartgrid.nucleo.dominio.Datagrama;
 import com.icesi.smartgrid.nucleo.dominio.ResultadoBalance;
 import com.icesi.smartgrid.nucleo.dominio.TopologiaEnMemoria;
 import com.icesi.smartgrid.nucleo.persistencia.EjecutorSql;
-import com.icesi.smartgrid.nucleo.persistencia.RepositorioBalance;
 import com.icesi.smartgrid.nucleo.persistencia.RepositorioBalance.TipoHallazgo;
 import com.icesi.smartgrid.nucleo.persistencia.RepositorioLecturas;
 import com.icesi.smartgrid.nucleo.persistencia.RepositorioLecturas.ExtremosMedidor;
@@ -38,14 +36,12 @@ class MaestroAnaliticaIntegracionTest {
     private EjecutorSql sql;
     private RepositorioLecturas lecturas;
     private RepositorioTopologia repositorioTopologia;
-    private RepositorioBalance repositorioBalance;
 
     @BeforeEach
     void baseNueva() {
         sql = new EjecutorSql(BaseDatosPrueba.nueva());
         lecturas = new RepositorioLecturas(sql);
         repositorioTopologia = new RepositorioTopologia(sql);
-        repositorioBalance = new RepositorioBalance(sql);
         cargarTopologia();
     }
 
@@ -145,24 +141,6 @@ class MaestroAnaliticaIntegracionTest {
         assertEquals("T-101", transformadores.get(0).transformerId());
     }
 
-    @Test
-    void persistirDejaLosResultadosConsultablesDesdeElRepositorio() {
-        insertarMes("MACRO-T-101", "T-101", 1, 0, 10_000);
-        insertarMes("SM-0001", "T-101", 1, 0, 9_700);
-        insertarMes("MACRO-T-102", "T-102", 1, 0, 10_000);
-        insertarMes("SM-0002", "T-102", 1, 0, 9_700);
-
-        TopologiaEnMemoria topologia = repositorioTopologia.cargar();
-        ResultadoAnio resultado = MaestroAnalitica.ejecutarAnio(ANIO, List.of(1), lecturas, 2, topologia, 200);
-
-        MaestroAnalitica.persistir(resultado, repositorioBalance);
-
-        assertEquals(2, repositorioBalance.transformadores(null).size());
-        assertEquals(1, repositorioBalance.circuitos().size());
-        for (ResultadoBalance r : repositorioBalance.transformadores(null)) {
-            assertEquals(ClaseRiesgo.NORMAL, r.clase());
-        }
-    }
 
     private static List<String> ordenarComoTexto(List<ResultadoBalance> resultados) {
         return resultados.stream()

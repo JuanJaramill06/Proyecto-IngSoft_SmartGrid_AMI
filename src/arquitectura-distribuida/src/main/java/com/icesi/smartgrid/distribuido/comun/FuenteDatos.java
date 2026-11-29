@@ -27,11 +27,16 @@ public final class FuenteDatos implements DataSource {
     }
 
     public static FuenteDatos delEntorno(Map<String, String> entorno) {
+        String clave = entorno.get("SMARTGRID_DB_PASSWORD");
+        if (clave == null || clave.isBlank()) {
+            // RNF-02: sin este env var, antes se intentaba conectar sin clave y el error salia
+            // despues (confuso, en el primer SELECT); mejor fallar claro al arrancar.
+            throw new IllegalStateException("falta SMARTGRID_DB_PASSWORD");
+        }
         String url = "jdbc:postgresql://" + entorno.getOrDefault("SMARTGRID_DB_HOST", "localhost") + ":"
                 + entorno.getOrDefault("SMARTGRID_DB_PORT", "5432") + "/"
                 + entorno.getOrDefault("SMARTGRID_DB_NAME", "smartgrid");
-        return new FuenteDatos(url, entorno.getOrDefault("SMARTGRID_DB_USER", "smartgrid"),
-                entorno.getOrDefault("SMARTGRID_DB_PASSWORD", ""));
+        return new FuenteDatos(url, entorno.getOrDefault("SMARTGRID_DB_USER", "smartgrid"), clave);
     }
 
     /**
@@ -71,6 +76,7 @@ public final class FuenteDatos implements DataSource {
         // sin log propio
     }
 
+    /** Ojo: {@link DriverManager#setLoginTimeout} es global a la JVM, no de esta instancia. */
     @Override
     public void setLoginTimeout(int segundos) {
         DriverManager.setLoginTimeout(segundos);

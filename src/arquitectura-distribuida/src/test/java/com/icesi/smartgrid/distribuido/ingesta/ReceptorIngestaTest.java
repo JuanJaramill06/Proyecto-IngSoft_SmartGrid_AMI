@@ -5,6 +5,7 @@ import com.icesi.smartgrid.distribuido.contrato.LecturaValidada;
 import com.icesi.smartgrid.distribuido.contrato.Respuesta;
 import com.icesi.smartgrid.nucleo.dominio.CatalogoEventos;
 import com.icesi.smartgrid.nucleo.dominio.Circuito;
+import com.icesi.smartgrid.nucleo.dominio.ClavesDispositivo;
 import com.icesi.smartgrid.nucleo.dominio.Medidor;
 import com.icesi.smartgrid.nucleo.dominio.TipoDispositivo;
 import com.icesi.smartgrid.nucleo.dominio.TopologiaEnMemoria;
@@ -121,6 +122,22 @@ class ReceptorIngestaTest {
             assertEquals(401, sinClaves.enviarDatagrama("", normal()).codigo);
             assertEquals(401, sinClaves.enviarDatagrama("cualquiera", normal()).codigo);
         }
+
+        /**
+         * Sin meter_id no hay nada que autenticar: el motivo real (RF-01, "meter_id es
+         * obligatorio") no debe quedar escondido detras de un 401, sin importar la clave.
+         */
+        @Test
+        void sinMeterIdPasaAlOriginalQueDa400NoUnaCredencialInvalida() {
+            Datagrama sinMeterId = datagrama("", "T-101", "2025-03-15T09:59:30", 119.6, "NORMAL");
+
+            Respuesta r = receptor.enviarDatagrama("cualquier-cosa", sinMeterId);
+
+            assertEquals(400, r.codigo);
+            assertTrue(List.of(r.motivos).contains("meter_id es obligatorio"));
+            assertEquals(0, receptor.rechazadosSinCredencial());
+            assertEquals(1, receptor.delegados());
+        }
     }
 
     @Nested
@@ -172,7 +189,9 @@ class ReceptorIngestaTest {
                     datagrama("SM-0001", "T-999", "2025-03-15T09:59:30Z", 500, "INVENTADO"));
 
             assertEquals(400, r.codigo);
-            assertEquals(3, r.motivos.length, String.join(" | ", r.motivos));
+            // 4 motivos: transformer_id, voltage_rms, event_code, y SM-0001 (real, de otro
+            // transformador) tampoco pertenece a T-999 (RF-01).
+            assertEquals(4, r.motivos.length, String.join(" | ", r.motivos));
             assertTrue(entrega.lecturas.isEmpty() && entrega.criticos.isEmpty());
         }
 

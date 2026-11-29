@@ -8,8 +8,10 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Alarmas criticas (tabla {@code alarma}; CUC "Registrar alarma", "Persistir alarma",
@@ -44,6 +46,9 @@ public class RepositorioAlarmas {
     private static final String POR_ESTADO_EN_CIRCUITOS =
             "SELECT " + COLUMNAS + " FROM alarma a JOIN transformador t ON t.id = a.transformer_id "
             + "WHERE a.estado = ? AND t.circuito_id = ANY (?) ORDER BY a.creada_en DESC, a.id DESC LIMIT ?";
+
+    private static final String TRANSFORMADORES_CON_ALARMA_ACTIVA =
+            "SELECT DISTINCT transformer_id FROM alarma WHERE estado = 'NUEVA'";
 
     private static final String ATENDER =
             "WITH atendida AS (UPDATE alarma SET estado = 'ATENDIDA', atendida_por = ?, atendida_en = now() "
@@ -101,6 +106,11 @@ public class RepositorioAlarmas {
             s.setArray(2, arreglo);
             s.setInt(3, limite);
         }, RepositorioAlarmas::mapear);
+    }
+
+    /** Mapa y panel (RF-32/RF-35b): transformadores con al menos una alarma NUEVA. */
+    public Set<String> transformadoresConAlarmaActiva() {
+        return new HashSet<>(sql.consultar(TRANSFORMADORES_CON_ALARMA_ACTIVA, fila -> fila.getString(1)));
     }
 
     /**

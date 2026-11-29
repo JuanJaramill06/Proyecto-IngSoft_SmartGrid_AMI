@@ -26,12 +26,22 @@ cd ~/Juliana_Jaramillo/smartgrid   # o donde esté el repositorio
 cd despliegue/monolito
 cp .env.ejemplo .env
 sed -i "s/^SMARTGRID_DB_PASSWORD=$/SMARTGRID_DB_PASSWORD=$(openssl rand -hex 16)/" .env
+# Clave de dispositivo para medidores (spec 08, RNF-02): sin ella, ProxyProteccionIngesta
+# rechaza con 401 todo POST /api/datagramas y /api/eventos de un Smart Meter.
+sed -i "s/^SMARTGRID_CLAVE_MEDIDORES=$/SMARTGRID_CLAVE_MEDIDORES=$(openssl rand -hex 16)/" .env
 chmod 600 .env                     # la clave no se comparte ni se sube (RNF-02)
 cd ../..
 
 bash scripts/monolito/arrancar.sh     # construye la imagen y espera a que todo esté sano
 bash scripts/monolito/cargar-red.sh   # listado de red + eventos de cuadrillas del dataset
 bash scripts/monolito/humo.sh         # 10 comprobaciones de punta a punta
+
+# Primer ADMIN (RF-31/D-32): todos los endpoints de /api/usuarios, /api/alarmas y
+# /api/balance ya exigen sesión (ProxyProteccionApi); sin un ADMIN no se puede entrar por la
+# API, así que el primero se crea directo en la base, no por HTTP. Anote la clave: no se
+# vuelve a mostrar.
+clave_admin="$(openssl rand -hex 16)"; echo "clave de admin: $clave_admin"
+bash scripts/crear-usuario.sh despliegue/monolito admin "$clave_admin" ADMIN
 ```
 
 Resultado esperado (medido el 28-nov-2026):

@@ -5,6 +5,8 @@ import com.icesi.smartgrid.distribuido.contrato.LecturaValidada;
 import com.icesi.smartgrid.distribuido.ingesta.RepositorioOutbox.Pendiente;
 import com.icesi.smartgrid.nucleo.persistencia.ErrorPersistencia;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -75,6 +77,18 @@ public class EmisorConfiable implements AutoCloseable {
         return this;
     }
 
+    /** Purga lo CONFIRMADO con mas de {@code retencion} de antiguedad: la tabla no crece sin fin. */
+    public EmisorConfiable purgarConfirmadosCada(long periodo, TimeUnit unidad, Duration retencion) {
+        reintentos.scheduleWithFixedDelay(() -> {
+            try {
+                outbox.purgarConfirmados(Instant.now().minus(retencion));
+            } catch (ErrorPersistencia e) {
+                LOG.log(System.Logger.Level.WARNING, "purga del outbox fallida: {0}", e.getMessage());
+            }
+        }, periodo, periodo, unidad);
+        return this;
+    }
+
     /**
      * Pasos 1 a 5 para un critico nuevo.
      *
@@ -91,37 +105,57 @@ public class EmisorConfiable implements AutoCloseable {
         id.ifPresent(nuevo -> intentar(nuevo, lectura));
     }
 
-    /** Reenvia lo pendiente; devuelve cuantos quedaron confirmados en esta ronda. */
+    /**
+     * Reenvia lo pendiente; devuelve cuantos quedaron confirmados en esta ronda.
+     *
+     * <p>Si el consumidor no responde (caido o inalcanzable), el PRIMER fallo de conexion corta
+     * la ronda: antes se intentaban los 500 pendientes uno por uno, cada uno esperando hasta el
+     * timeout de invocacion (2 s por defecto) sin ninguna esperanza de exito, una ronda podia
+     * tardar mas de 15 minutos. El resto sigue PENDIENTE para la proxima ronda.</p>
+     */
     public int reintentarPendientes() {
         int ok = 0;
-        for (Pendiente p : outbox.pendientes(LOTE_REINTENTO)) {
-            if (intentar(p.id(), p.lectura())) {
+        // reclamarPendientes ya marca el intento (FOR UPDATE SKIP LOCKED): si otro receptor
+        // reclama al mismo tiempo, se reparten filas distintas en vez de reenviar las mismas.
+        for (Pendiente p : outbox.reclamarPendientes(LOTE_REINTENTO)) {
+            Resultado resultado = intentar(p.id(), p.lectura());
+            if (resultado == Resultado.CONFIRMADO) {
                 ok++;
+            } else if (resultado == Resultado.FALLO_DE_CONEXION) {
+                LOG.log(System.Logger.Level.WARNING, "ronda de reintentos cortada: el consumidor no responde");
+                break;
             }
         }
         return ok;
     }
 
-    private boolean intentar(long id, LecturaValidada lectura) {
+    private enum Resultado { CONFIRMADO, FALLO, FALLO_DE_CONEXION }
+
+    private Resultado intentar(long id, LecturaValidada lectura) {
         try {
             destino.enviarCritico(lectura);
         } catch (RuntimeException destinoNoDisponible) {
             fallidos.incrementAndGet();
-            try {
-                outbox.sumarIntento(id);
-            } catch (ErrorPersistencia ignorada) {
-                // el critico sigue PENDIENTE de todas formas
-            }
-            return false;
+            return esFalloDeConexion(destinoNoDisponible) ? Resultado.FALLO_DE_CONEXION : Resultado.FALLO;
         }
         try {
             outbox.confirmar(id);
         } catch (ErrorPersistencia sinMarcar) {
             // El consumidor ya lo tiene; si se reenvia, su inbox lo deduplica (Exactly-Once en efecto).
-            return false;
+            return Resultado.FALLO;
         }
         confirmados.incrementAndGet();
-        return true;
+        return Resultado.CONFIRMADO;
+    }
+
+    /**
+     * Distingue un consumidor caido/inalcanzable (cortar la ronda) de un fallo propio de ESE
+     * critico (seguir con el resto): solo las excepciones de conectividad/tiempo de ICE cortan.
+     */
+    private static boolean esFalloDeConexion(RuntimeException e) {
+        return e instanceof com.zeroc.Ice.ConnectFailedException
+                || e instanceof com.zeroc.Ice.TimeoutException
+                || e instanceof com.zeroc.Ice.NoEndpointException;
     }
 
     public long confirmados() {

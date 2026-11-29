@@ -13,32 +13,27 @@ import com.zeroc.IceStorm.TopicPrx;
  * <ul>
  *   <li>{@code IMessageProducer} / {@code ServiceConsumer} = esta clase ({@code publicador-confiable}
  *       del receptor-datagramas): encola y no espera;</li>
- *   <li>{@code MessageQueue} = los topicos IceStorm {@value #TOPICO_LECTURAS} y
- *       {@value #TOPICO_CRITICOS} (cola interna por suscriptor);</li>
+ *   <li>{@code MessageQueue} = el topico IceStorm {@value #TOPICO_LECTURAS} (cola interna por
+ *       suscriptor);</li>
  *   <li>{@code IMessageConsumer} / {@code ServiceProvider} = cada consumidor-datagramas suscrito.</li>
  * </ul>
  * Las lecturas se publican <b>oneway</b>: el receptor no espera al consumidor y libera su hilo
  * enseguida (RF-25); At-Most-Once para NORMAL (D-18). Si IceStorm no esta disponible, la
  * publicacion falla con {@link Entrega.Saturado} y el receptor responde 503.
  *
- * <p>Los criticos van, por ahora, al topico {@value #TOPICO_CRITICOS} en modo <b>twoway</b> (el
- * receptor sabe al menos que IceStorm los acepto). El commit siguiente los pasa a
- * Reliable Messaging (outbox + {@code enviarCritico}).</p>
+ * <p>Los criticos NO pasan por aqui: van por {@link EmisorConfiable} (Reliable Messaging,
+ * outbox + {@code enviarCritico} twoway). Esta clase ya no implementa {@link Entrega} completo;
+ * {@link EntregaReceptor} la usa solo para {@code publicarLectura}.</p>
  */
-public class EntregaIceStorm implements Entrega {
+public class EntregaIceStorm {
 
     public static final String TOPICO_LECTURAS = "topic.lecturas";
-    public static final String TOPICO_CRITICOS = "topic.criticos";
-    public static final String TOPICO_DLQ = "topic.lecturas.dlq";
 
     private final ConsumidorLecturasPrx publicadorLecturas;
-    private final ConsumidorLecturasPrx publicadorCriticos;
 
     public EntregaIceStorm(TopicManagerPrx topicos) {
         this.publicadorLecturas = ConsumidorLecturasPrx.uncheckedCast(
                 topico(topicos, TOPICO_LECTURAS).getPublisher().ice_oneway());
-        this.publicadorCriticos = ConsumidorLecturasPrx.uncheckedCast(
-                topico(topicos, TOPICO_CRITICOS).getPublisher().ice_twoway());
     }
 
     /** El topico existe o se crea (varias replicas del receptor pueden arrancar a la vez). */
@@ -58,21 +53,11 @@ public class EntregaIceStorm implements Entrega {
         }
     }
 
-    @Override
     public void publicarLectura(LecturaValidada lectura) {
         try {
             publicadorLecturas.lectura(lectura);
         } catch (LocalException e) {
-            throw new Saturado("IceStorm no disponible (" + e.ice_id() + ")");
-        }
-    }
-
-    @Override
-    public void entregarCritico(LecturaValidada lectura) {
-        try {
-            publicadorCriticos.lectura(lectura);
-        } catch (LocalException e) {
-            throw new Saturado("IceStorm no disponible (" + e.ice_id() + ")");
+            throw new Entrega.Saturado("IceStorm no disponible (" + e.ice_id() + ")");
         }
     }
 }

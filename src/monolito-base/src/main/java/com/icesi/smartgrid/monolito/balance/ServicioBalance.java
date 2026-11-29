@@ -26,7 +26,6 @@ import java.time.Instant;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -51,9 +50,6 @@ import java.util.stream.Collectors;
 public class ServicioBalance {
 
     private static final Logger LOG = LoggerFactory.getLogger(ServicioBalance.class);
-
-    /** Racha minima de meses ALTO_RIESGO para un hallazgo de fuga/hurto continuo (D-13). */
-    static final int RACHA_MINIMA = 3;
 
     public enum EstadoEjecucion { EN_CURSO, COMPLETADA, FALLIDA }
 
@@ -215,45 +211,20 @@ public class ServicioBalance {
     }
 
     /**
-     * D-13: rachas de al menos {@value #RACHA_MINIMA} meses CONSECUTIVOS en ALTO_RIESGO. La
-     * misma regla que {@code CalculadorBalance.esCriticoContinuo}, pero ademas dice desde que
-     * mes hasta cual (para el informe y la tabla hallazgo_critico).
+     * D-13: rachas de al menos 3 meses CONSECUTIVOS en ALTO_RIESGO. Unica implementacion de la
+     * regla (D-05, "misma logica en las dos arquitecturas"): delega en
+     * {@link RepositorioBalance#detectarRachas}, la misma que usa el distribuido
+     * ({@code MaestroAnalitica}); antes cada arquitectura tenia su propia copia.
      */
     static List<Hallazgo> hallazgosDe(TipoHallazgo tipo, Map<String, Map<Integer, Double>> perdidaPorEntidadYMes) {
         List<Hallazgo> hallazgos = new ArrayList<>();
         perdidaPorEntidadYMes.forEach((entidad, perdidaPorMes) -> {
-            Map<Integer, Double> ordenado = new LinkedHashMap<>(new TreeMap<>(perdidaPorMes));
-            int inicio = -1;
-            int anterior = -1;
-            List<Double> enRacha = new ArrayList<>();
-            for (Map.Entry<Integer, Double> m : ordenado.entrySet()) {
-                boolean riesgo = ClaseRiesgo.clasificar(m.getValue()) == ClaseRiesgo.ALTO_RIESGO;
-                boolean sigue = riesgo && inicio != -1 && m.getKey() == anterior + 1;
-                if (riesgo && !sigue) {
-                    cerrarRacha(tipo, entidad, inicio, anterior, enRacha, hallazgos);
-                    inicio = m.getKey();
-                    enRacha.clear();
-                } else if (!riesgo) {
-                    cerrarRacha(tipo, entidad, inicio, anterior, enRacha, hallazgos);
-                    inicio = -1;
-                    enRacha.clear();
-                }
-                if (riesgo) {
-                    enRacha.add(m.getValue());
-                }
-                anterior = m.getKey();
-            }
-            cerrarRacha(tipo, entidad, inicio, anterior, enRacha, hallazgos);
+            List<RepositorioBalance.Medicion> ordenadas = new TreeMap<>(perdidaPorMes).entrySet().stream()
+                    .map(m -> new RepositorioBalance.Medicion(m.getKey(), ClaseRiesgo.clasificar(m.getValue()), m.getValue()))
+                    .toList();
+            hallazgos.addAll(RepositorioBalance.detectarRachas(tipo, entidad, ordenadas));
         });
         return hallazgos;
-    }
-
-    private static void cerrarRacha(TipoHallazgo tipo, String entidad, int inicio, int fin, List<Double> perdidas,
-                                    List<Hallazgo> hallazgos) {
-        if (inicio != -1 && perdidas.size() >= RACHA_MINIMA) {
-            double media = perdidas.stream().mapToDouble(Double::doubleValue).average().orElse(0);
-            hallazgos.add(new Hallazgo(tipo, entidad, inicio, fin, media));
-        }
     }
 
     private Ejecucion cerrar(Ejecucion inicial, EstadoEjecucion estado, long relojInicio, long cpuInicio,

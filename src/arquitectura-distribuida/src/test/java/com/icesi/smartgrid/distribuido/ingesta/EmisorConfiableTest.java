@@ -30,10 +30,12 @@ class EmisorConfiableTest {
     /** Consumidor de criticos falso: recibe o "esta caido". */
     private static final class ConsumidorFalso implements EmisorConfiable.Destino {
         final List<LecturaValidada> recibidos = new CopyOnWriteArrayList<>();
+        final java.util.concurrent.atomic.AtomicInteger llamadas = new java.util.concurrent.atomic.AtomicInteger();
         volatile boolean caido;
 
         @Override
         public void enviarCritico(LecturaValidada lectura) {
+            llamadas.incrementAndGet();
             if (caido) {
                 throw new com.zeroc.Ice.ConnectionRefusedException();
             }
@@ -98,7 +100,10 @@ class EmisorConfiableTest {
         emisor.entregar(critico("SM-0002", "2025-03-15T10:00:00Z"));   // no lanza: el receptor responde 202
         emisor.reintentarPendientes();
 
-        assertEquals("PENDIENTE 2", estado("SM-0002"));
+        // intentos ahora cuenta las RONDAS de reintento (reclamarPendientes), no cada llamada:
+        // entregar() lo intenta una vez sin reclamarlo (el primer salto, no una ronda) y falla
+        // sin contarlo; la ronda de reintentarPendientes lo reclama por primera vez (1).
+        assertEquals("PENDIENTE 1", estado("SM-0002"));
         assertEquals(0, consumidor.recibidos.size());
 
         consumidor.caido = false;
@@ -121,6 +126,35 @@ class EmisorConfiableTest {
         emisor.reintentarPendientes();
 
         assertEquals(original, consumidor.recibidos.get(0), "payload JSONB ida y vuelta, tildes y comillas incluidas");
+    }
+
+    @Test
+    void unConsumidorCaidoCortaLaRondaEnElPrimerFalloSinIntentarElResto() {
+        // Antes: se intentaban los 500 pendientes uno por uno aunque el consumidor siguiera
+        // caido, cada uno esperando el timeout de invocacion. Ahora el primer fallo de conexion
+        // corta la ronda: el consumidor falso solo recibe UNA llamada, no tres.
+        consumidor.caido = true;
+        emisor.entregar(critico("SM-0010", "2025-03-15T10:00:00Z"));
+        emisor.entregar(critico("SM-0011", "2025-03-15T10:00:01Z"));
+        emisor.entregar(critico("SM-0012", "2025-03-15T10:00:02Z"));
+        consumidor.llamadas.set(0);   // solo contar las llamadas de la ronda, no las de entregar()
+
+        assertEquals(0, emisor.reintentarPendientes());
+
+        assertEquals(1, consumidor.llamadas.get(), "la ronda debio cortar tras el primer fallo de conexion");
+        assertEquals(0, consumidor.recibidos.size());
+    }
+
+    @Test
+    void purgarConfirmadosBorraLoViejoYDejaLoReciente() {
+        emisor.entregar(critico("SM-0020", "2025-03-15T10:00:00Z"));
+        assertEquals("CONFIRMADO 0", estado("SM-0020"));
+
+        assertEquals(0, outbox.purgarConfirmados(java.time.Instant.now().minusSeconds(3600)),
+                "todavia no tiene una hora de antiguedad");
+        assertEquals(1, outbox.purgarConfirmados(java.time.Instant.now().plusSeconds(1)));
+        assertEquals(0L, sql.consultar("SELECT count(*) FROM outbox_critico WHERE meter_id = 'SM-0020'",
+                f -> f.getLong(1)).get(0));
     }
 
     @Test

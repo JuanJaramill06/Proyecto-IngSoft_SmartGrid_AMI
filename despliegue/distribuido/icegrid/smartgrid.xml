@@ -68,8 +68,23 @@
       </server>
     </server-template>
 
+    <!-- worker-balance (D-10: 3 workers). No expone adapter: solo invoca al maestro, localizado
+         por su identidad via IceGrid (Broker, 13 §4/§9). -->
+    <server-template id="Worker">
+      <parameter name="indice"/>
+      <server id="worker-${indice}" exe="${java}" activation="always">
+        <option>-cp</option>
+        <option>${classpath}</option>
+        <option>com.icesi.smartgrid.distribuido.maestro.ServidorWorker</option>
+        <property name="SmartGrid.Maestro" value="maestro-analitica"/>
+      </server>
+    </server-template>
+
     <node name="nodo1">
-      <!-- IceStorm (topic.lecturas, topic.criticos, topic.lecturas.dlq) dentro de IceBox. -->
+      <!-- IceStorm (topic.lecturas) dentro de IceBox; los criticos van por enviarCritico
+           twoway (Reliable Messaging), no por un topico. La dead-letter de lecturas es la
+           tabla lectura_descartada (PostgreSQL), no un topico: uno sin suscriptor no la
+           guardaria. -->
       <icebox id="IceStorm" exe="icebox" activation="always">
         <service name="IceStorm" entry="IceStormService,37:createIceStorm">
           <adapter name="${service}.TopicManager" endpoints="tcp -h ${host}" id="SmartGridStorm.TopicManager">
@@ -86,6 +101,23 @@
       <server-instance template="Receptor" indice="2"/>
       <server-instance template="Consumidor" indice="0" total="2"/>
       <server-instance template="Consumidor" indice="1" total="2"/>
+
+      <!-- maestro-analitica: identidad fija, localizado por los workers via IceGrid (Broker,
+           13 §4/§9, AC-07-5). Reubicarlo a otro puerto/nodo no les cambia una linea: solo
+           cambia este registro. -->
+      <server id="maestro-analitica" exe="${java}" activation="always">
+        <option>-cp</option>
+        <option>${classpath}</option>
+        <option>com.icesi.smartgrid.distribuido.maestro.ServidorMaestro</option>
+        <adapter name="MaestroAdapter" endpoints="tcp -h ${host}">
+          <object identity="maestro-analitica" type="::contrato::ServicioAnalitica"/>
+        </adapter>
+        <property name="SmartGrid.Balance.PlazoReasignacionMs" value="2000"/>
+      </server>
+
+      <server-instance template="Worker" indice="1"/>
+      <server-instance template="Worker" indice="2"/>
+      <server-instance template="Worker" indice="3"/>
     </node>
 
   </application>

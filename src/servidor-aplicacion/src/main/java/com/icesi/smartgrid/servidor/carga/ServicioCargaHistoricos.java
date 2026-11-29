@@ -7,6 +7,7 @@ import com.icesi.smartgrid.nucleo.persistencia.RepositorioCargaHistorica;
 import com.icesi.smartgrid.nucleo.persistencia.RepositorioLecturas;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.io.BufferedReader;
@@ -58,6 +59,7 @@ public class ServicioCargaHistoricos {
 
     private final RepositorioLecturas lecturas;
     private final RepositorioCargaHistorica bitacora;
+    private final Path datosDir;
     private final ExecutorService hilo = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "carga-historicos");
         t.setDaemon(true);
@@ -65,9 +67,11 @@ public class ServicioCargaHistoricos {
     });
     private final AtomicReference<Carga> ultima = new AtomicReference<>();
 
-    public ServicioCargaHistoricos(RepositorioLecturas lecturas, RepositorioCargaHistorica bitacora) {
+    public ServicioCargaHistoricos(RepositorioLecturas lecturas, RepositorioCargaHistorica bitacora,
+                                    @Value("${smartgrid.cargas.datos-dir:/datos}") String datosDir) {
         this.lecturas = lecturas;
         this.bitacora = bitacora;
+        this.datosDir = Path.of(datosDir).toAbsolutePath().normalize();
     }
 
     /** @return la carga EN_CURSO, o vacio si ya hay una corriendo */
@@ -76,11 +80,17 @@ public class ServicioCargaHistoricos {
         if (actual != null && actual.estado() == Estado.EN_CURSO) {
             return Optional.empty();
         }
+        // El archivo viene del cuerpo de la peticion (RF-09b): se limita a datosDir para que
+        // nadie pida una ruta fuera del dataset (p. ej. "../../etc/passwd").
+        Path solicitado = datosDir.resolve(solicitud.archivo()).normalize();
+        if (!solicitado.startsWith(datosDir)) {
+            throw new IllegalArgumentException("el archivo debe estar dentro de " + datosDir);
+        }
         long id = bitacora.iniciar(solicitud.archivo(), solicitud.mes());
         Carga inicial = new Carga(id, Estado.EN_CURSO, solicitud.archivo(), solicitud.mes(), Instant.now(), null,
                 0, 0, null);
         ultima.set(inicial);
-        hilo.submit(() -> ultima.set(cargar(inicial)));
+        hilo.submit(() -> ultima.set(cargar(inicial, solicitado)));
         return Optional.of(inicial);
     }
 
@@ -88,10 +98,10 @@ public class ServicioCargaHistoricos {
         return Optional.ofNullable(ultima.get());
     }
 
-    private Carga cargar(Carga inicial) {
+    private Carga cargar(Carga inicial, Path archivo) {
         long filasOk = 0;
         long filasDescartadas = 0;
-        try (BufferedReader lector = Files.newBufferedReader(Path.of(inicial.archivo()))) {
+        try (BufferedReader lector = Files.newBufferedReader(archivo)) {
             Map<String, Integer> columnas = indexarColumnas(lector.readLine(), inicial.archivo());
             List<Datagrama> lote = new ArrayList<>(500);
             String linea;

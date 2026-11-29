@@ -27,7 +27,7 @@ import java.util.TimeZone;
  *   <li><b>Lecturas</b> (At-Most-Once): suscripcion a {@code topic.lecturas} ->
  *       {@link ExtractorDatagrama} (reparto por medidor) -> {@link BuferLecturas} ->
  *       escritores por lotes -> PostgreSQL. Lo que falla de forma repetida va a
- *       {@code topic.lecturas.dlq}.</li>
+ *       {@code lectura_descartada} ({@link DeadLetterPostgres}).</li>
  *   <li><b>Criticos</b> (Exactly-Once en efecto): {@code enviarCritico} twoway desde el
  *       emisor-confiable, identidad {@value ConsumidorCriticosIce#IDENTIDAD} en el replica-group
  *       -> {@link ControlIdempotencia} (inbox) -> PostgreSQL.</li>
@@ -48,6 +48,13 @@ public final class ServidorConsumidor {
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"));   // RNF-05
         InitializationData datos = new InitializationData();
         datos.properties = Util.createProperties(args);
+        // Dos caminos de entrada por el mismo adapter (lecturas oneway y criticos twoway): con
+        // un solo hilo, un ExtractorDatagrama bloqueado (bufer lleno) dejaria tambien esperando
+        // a los criticos detras de el. Igual que el receptor, varios hilos fijos.
+        datos.properties.setProperty("Ice.ThreadPool.Server.Size",
+                datos.properties.getPropertyWithDefault("Ice.ThreadPool.Server.Size", "4"));
+        datos.properties.setProperty("Ice.ThreadPool.Server.SizeMax",
+                datos.properties.getPropertyWithDefault("Ice.ThreadPool.Server.SizeMax", "4"));
         try (Communicator ice = Util.initialize(args, datos)) {
             Runtime.getRuntime().addShutdownHook(new Thread(ice::shutdown));
             BuferLecturas bufer = arrancar(ice, System.getenv());
@@ -67,7 +74,8 @@ public final class ServidorConsumidor {
         if (topicos == null) {
             throw new IllegalStateException("SmartGrid.TopicManager no apunta a un TopicManager de IceStorm");
         }
-        BuferLecturas bufer = new BuferLecturas(persistencia, new DeadLetterIceStorm(topicos),
+        BuferLecturas bufer = new BuferLecturas(persistencia,
+                new DeadLetterPostgres(new com.icesi.smartgrid.nucleo.persistencia.RepositorioLecturaDescartada(sql)),
                 p.getPropertyAsIntWithDefault("SmartGrid.Consumidor.Bufer", 10_000),
                 p.getPropertyAsIntWithDefault("SmartGrid.Consumidor.Escritores", 4));
 
@@ -89,9 +97,13 @@ public final class ServidorConsumidor {
     /**
      * Suscripcion ordenada (cola por suscriptor en IceStorm, entrega en orden). Con identidad fija
      * por replica: si el proceso se reinicia, rehace la suscripcion en vez de duplicarla.
+     *
+     * <p>{@code retryCount}: sin el, IceStorm da de baja al suscriptor en el PRIMER fallo de
+     * entrega (p. ej. un bufer lleno momentaneo), y sigue dado de baja hasta que el proceso
+     * se reinicia y rehace la suscripcion; con el, reintenta antes de desuscribir.</p>
      */
     static void suscribir(TopicPrx topico, ObjectPrx suscriptor) {
-        Map<String, String> qos = Map.of("reliability", "ordered");
+        Map<String, String> qos = Map.of("reliability", "ordered", "retryCount", "5");
         try {
             topico.subscribeAndGetPublisher(qos, suscriptor.ice_twoway());
         } catch (AlreadySubscribed yaEstaba) {
