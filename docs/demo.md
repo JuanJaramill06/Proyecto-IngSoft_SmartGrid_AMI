@@ -83,6 +83,7 @@ el Master-Worker no reparte la lectura del disco (D-27). Cada corrida declara la
 |---|---|
 | `ssh` da timeout | ZeroTier: reintentar; revisar que ZeroTier esté conectado en el portátil |
 | La página no carga | El túnel se cayó: volver a abrirlo |
+| Error 502 justo después de arrancar o reiniciar el distribuido | `servidor-aplicacion` aún no acepta conexiones: esperar ~30 s y recargar |
 | La consola no muestra "en vivo" | Recargar la página (vuelve a suscribirse) |
 | Un contenedor no está `healthy` | `bash scripts/distribuido/estado.sh` / `docker logs <contenedor>`; los contenedores se reinician solos (`unless-stopped`) |
 | El simulador del distribuido da todo con código 0 | Se corrió fuera de la red de Docker: usar `scripts/distribuido/simular.sh` |
