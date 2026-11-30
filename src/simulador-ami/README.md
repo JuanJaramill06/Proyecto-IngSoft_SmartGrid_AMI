@@ -20,12 +20,12 @@ Desde la raíz del repositorio:
 mvn -pl src/simulador-ami -am clean verify     # compila nucleo + simulador y corre las pruebas
 ```
 
-El jar ejecutable queda en `src/simulador-ami/target/simulador-ami.jar`.
+El jar ejecutable queda en `src/simulador-ami/target/simulador-ami-1.0.0-ejecutable.jar`.
 
 ## Ejecutar
 
 ```bash
-java -jar src/simulador-ami/target/simulador-ami.jar \
+java -jar src/simulador-ami/target/simulador-ami-1.0.0-ejecutable.jar \
     --destino http://127.0.0.1:18081 \
     --modo CONTINUO --tasa 24 --duracion 60 \
     --medidores 10 --macros 1 --terminales 0 --pct-criticos 0.02
@@ -33,7 +33,8 @@ java -jar src/simulador-ami/target/simulador-ami.jar \
 
 Todos los parámetros se pasan como `--nombre valor` (RF-19c); ninguno es obligatorio salvo
 `--destino`, que apunta al monolito (`http://127.0.0.1:18081` por defecto en el laboratorio,
-spec 10) o al distribuido (`http://127.0.0.1:18080`), según cuál se esté probando.
+spec 10) o al distribuido por ICE (`ice:SmartGridIceGrid/Locator:...`, ver más abajo), según cuál
+se esté probando.
 
 | Parámetro | Por defecto | Para qué |
 |---|---|---|
@@ -59,11 +60,17 @@ Si el destino es el **monolito**, `ProxyProteccionIngesta` exige una clave de di
 
 ```bash
 export SMARTGRID_CLAVE_MEDIDORES=... SMARTGRID_CLAVE_MACROS=... SMARTGRID_CLAVE_TERMINALES=...
-java -jar src/simulador-ami/target/simulador-ami.jar --destino http://127.0.0.1:18081 ...
+java -jar src/simulador-ami/target/simulador-ami-1.0.0-ejecutable.jar --destino http://127.0.0.1:18081 ...
 ```
 
-Si el destino es el **distribuido** (ICE), la credencial va por otra vía (ver
-`despliegue/distribuido/README.md`); estas variables solo aplican al tramo HTTP.
+Si el destino es el **distribuido**, el primer salto es **ICE vía IceGrid** (D-26), con las mismas
+claves y `--destino "ice:SmartGridIceGrid/Locator:tcp -h <host> -p <puerto>"`. IceGrid devuelve
+los receptores con direcciones de la red de Docker, así que el simulador tiene que correr dentro de
+esa red; `scripts/distribuido/simular.sh` lo hace (mismas flags, sin `--destino`):
+
+```bash
+bash scripts/distribuido/simular.sh --tasa 24 --duracion 60 --medidores 640 --macros 80 --pct-criticos 0.02
+```
 
 ## Métricas
 
