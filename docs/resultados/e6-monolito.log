@@ -1,0 +1,4 @@
+[1;34m==>[0m lanzando balance del mes 3 en monolito
+[1;32m ok[0m monolito E6 mes 3: 130 s de reloj; {"numero":1,"estado":"COMPLETADA","solicitud":{"meses":[3],"transformadores":[]},"inicio":"2026-11-29T22:26:16.921971597Z","fin":"2026-11-29T22:28:23.907516585Z","duracion_ms":125952,"cpu_ms":17,"memoria_pico_mb":73,"transformadores_calculados":80,"circuitos_calculados":4,"sin_datos":0,"hallazgos":0,"error":null}
+antes 2026-11-29T22:26:15Z carga=5.49 4.02 3.95
+despues 2026-11-29T22:28:25Z carga=8.42 5.62 4.54
