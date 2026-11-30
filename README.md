@@ -1,12 +1,16 @@
+## Equipo
+
+María Juliana Niño Galvis y Juan Fernando Jaramillo.
+
 # Smart Grid AMI — Proyecto Final (Ingeniería de Software IV, 09775)
 
-Arquitectura distribuida, patrones y simulación para un sistema de **telemetría masiva y balance
-energético** de una red eléctrica inteligente (Smart Grid AMI): ingesta en tiempo real de
+Arquitectura distribuida, patrones y simulación para un sistema de telemetría masiva y balance
+energético de una red eléctrica inteligente (Smart Grid AMI): ingesta en tiempo real de
 datagramas de Smart Meters, macromedidores y terminales de campo, detección y notificación de
 alarmas críticas, panel operativo por zona y análisis de pérdidas no técnicas por transformador y
 circuito.
 
-El proyecto entrega **dos implementaciones funcionalmente equivalentes** (misma API HTTP) para
+El proyecto entrega dos implementaciones funcionalmente equivalentes (misma API HTTP) para
 comparar experimentalmente una arquitectura distribuida refinada con patrones contra una línea
 base monolítica.
 
@@ -40,15 +44,15 @@ Las pruebas de integración levantan su propio PostgreSQL embebido con el `db/in
 
 ## 2. Desplegar
 
-Las dos implementaciones se ejecutan **una a la vez** en la misma máquina.
+Las dos implementaciones se ejecutan una a la vez en la misma máquina.
 
 ```bash
-cp despliegue/monolito/.env.ejemplo despliegue/monolito/.env         # completar claves y SMARTGRID_DATASET_DIR
-cp despliegue/distribuido/.env.ejemplo despliegue/distribuido/.env   # mismas claves de dispositivo
+cp despliegue/monolito/.env.ejemplo despliegue/monolito/.env         
+cp despliegue/distribuido/.env.ejemplo despliegue/distribuido/.env  
 
-bash scripts/monolito/arrancar.sh       # o: bash scripts/distribuido/arrancar.sh
-bash scripts/monolito/cargar-red.sh     # circuitos, transformadores, medidores y eventos de cuadrillas
-bash scripts/monolito/humo.sh           # prueba de humo
+bash scripts/monolito/arrancar.sh       
+bash scripts/monolito/cargar-red.sh     
+bash scripts/monolito/humo.sh          
 bash scripts/monolito/parar.sh
 ```
 
@@ -58,7 +62,7 @@ Detalle de cada despliegue: [`despliegue/monolito/README.md`](despliegue/monolit
 ## 3. Cargar el dataset anual
 
 ```bash
-bash scripts/cargar-historicos.sh monolito 3       # un mes (marzo); sin número carga el año completo
+bash scripts/cargar-historicos.sh monolito 3       
 bash scripts/cargar-historicos.sh distribuido 3
 ```
 
@@ -83,10 +87,10 @@ Con `--dataset <ruta del CSV>` reenvía la telemetría real, mezclada por hora.
 ## 5. Reproducir los experimentos
 
 ```bash
-nohup bash scripts/metricas/lote.sh > resultados/lote.log 2>&1 &   # E1, E2, E4 en las dos implementaciones
-bash scripts/metricas/e6.sh monolito 3                                # E6: balance del mes
+nohup bash scripts/metricas/lote.sh > resultados/lote.log 2>&1 &   
+bash scripts/metricas/e6.sh monolito 3                                
 bash scripts/metricas/e6.sh distribuido 3
-bash scripts/metricas/resumir.sh                                      # resultados/resumen.csv
+bash scripts/metricas/resumir.sh                                      
 ```
 
 Resultados de la entrega en [`docs/resultados/`](docs/resultados/) y análisis en
@@ -96,12 +100,8 @@ Resultados de la entrega en [`docs/resultados/`](docs/resultados/) y análisis e
 
 ```bash
 export SMARTGRID_DEMO_CLAVE='<clave>'
-bash scripts/verificar-demo.sh distribuido    # o monolito
+bash scripts/verificar-demo.sh distribuido    
 ```
 
 Consola: `http://localhost:18080/operacion.html` (distribuido) o `http://localhost:18081/operacion.html`
 (monolito) por túnel SSH. Guion completo en [`docs/demo.md`](docs/demo.md).
-
-## Equipo
-
-María Juliana Niño Galvis y Juan Fernando Jaramillo.
