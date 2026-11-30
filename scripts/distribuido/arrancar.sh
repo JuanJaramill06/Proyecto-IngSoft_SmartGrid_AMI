@@ -1,14 +1,9 @@
 #!/usr/bin/env bash
-# Levanta el distribuido (despliegue/distribuido) y espera a que todo este sano.
-# AC-10-1: todo sano en menos de 3 minutos.
-#
-#   bash scripts/distribuido/arrancar.sh
 source "$(dirname "$0")/../comun.sh"
 
 DESPLIEGUE="$RAIZ/despliegue/distribuido"
 exigir_env "$DESPLIEGUE"
 
-# RNF-01: monolito y distribuido no se miden a la vez.
 if docker ps --format '{{.Names}}' | grep -q '^smartgrid_mono-'; then
     fallo "el monolito (smartgrid_mono) esta corriendo; detengalo antes de levantar el distribuido"
 fi

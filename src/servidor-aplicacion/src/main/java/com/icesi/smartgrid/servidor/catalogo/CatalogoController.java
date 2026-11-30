@@ -17,13 +17,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/**
- * CUC "Administrar lista de eventos" (spec 08 P0, RF-33), lado distribuido. A diferencia del
- * monolito, aqui no hay un Validador local que recargar: quien valida es
- * {@code receptor-datagramas} (arquitectura-distribuida), un proceso aparte que relee el
- * catalogo solo (ver {@code ServidorReceptor}, recarga cada 30 s); un cambio hecho aqui tarda
- * hasta ese intervalo en llegarle, en vez de ser inmediato como en el monolito (D-33).
- */
 @RestController
 public class CatalogoController {
 
@@ -94,7 +87,6 @@ public class CatalogoController {
         validarNormalFijo(codigo, c);
     }
 
-    /** NORMAL siempre activo y nunca critico (db/init.sql, catalogo_normal_fijo). */
     private static void validarNormalFijo(String codigo, CatalogoJson c) {
         if ("NORMAL".equals(codigo) && (c.esCritico() || !c.activo())) {
             throw new SolicitudInvalidaException(List.of("NORMAL siempre esta activo y nunca es critico"));

@@ -17,13 +17,6 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.NoSuchElementException;
 
-/**
- * RF-17: lee el CSV del dataset como fuente de datagramas, linea por linea (sin cargarlo
- * completo en memoria, para que el simulador pueda correr sobre el dataset de ~47,3 GB con
- * la RAM del PC del laboratorio). Columnas esperadas en el encabezado (en cualquier orden):
- * {@code meter_id,transformer_id,timestamp,voltage_rms,active_power,cumulative_kwh,event_code}
- * (docs/specs/01-contrato-datagrama.md).
- */
 public class LectorDatasetCsv implements Iterator<Datagrama>, AutoCloseable {
 
     private final BufferedReader lector;
@@ -44,7 +37,6 @@ public class LectorDatasetCsv implements Iterator<Datagrama>, AutoCloseable {
         }
     }
 
-    /** Acepta los encabezados del contrato (ingles) o los del dataset real (español). */
     private static Map<String, Integer> indexarColumnas(String encabezado) {
         return ColumnasDataset.indexar(encabezado);
     }
@@ -88,7 +80,6 @@ public class LectorDatasetCsv implements Iterator<Datagrama>, AutoCloseable {
         return campos[indice].trim();
     }
 
-    /** Mismos formatos que acepta el contrato (con o sin zona; sin zona se asume UTC, RNF-05). */
     static Instant leerInstante(String texto) {
         String limpio = texto.replace(' ', 'T');
         try {

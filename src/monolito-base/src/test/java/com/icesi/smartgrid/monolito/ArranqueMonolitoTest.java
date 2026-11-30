@@ -24,7 +24,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** El monolito completo arranca contra PostgreSQL (embebido) y deja la red lista en memoria. */
 @SpringBootTest
 @AutoConfigureMockMvc
 class ArranqueMonolitoTest {
@@ -81,8 +80,6 @@ class ArranqueMonolitoTest {
 
     @Test
     void laJvmDelMonolitoCorreEnUtc() {
-        // MonolitoApplication.main fija UTC; en las pruebas lo fija surefire (ver pom) para
-        // que la sesion JDBC tambien quede en UTC.
         assertEquals("UTC", TimeZone.getDefault().getID());
     }
 }

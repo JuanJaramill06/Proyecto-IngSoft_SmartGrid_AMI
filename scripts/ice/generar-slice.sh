@@ -1,12 +1,4 @@
 #!/usr/bin/env bash
-# Regenera el codigo Java del contrato ICE (src/arquitectura-distribuida/src/main/slice)
-# en src/arquitectura-distribuida/src/main/java-generado. Correr despues de cambiar un .ice.
-#
-#   bash scripts/ice/generar-slice.sh
-#
-# Necesita slice2java 3.7 (en Windows viene con ZeroC Ice 3.7; en el PC del laboratorio
-# esta en /usr/bin). El codigo generado se versiona porque la imagen Docker de compilacion
-# no trae slice2java.
 set -euo pipefail
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -27,7 +19,6 @@ version="$("$SLICE2JAVA" --version 2>&1 | tr -d '\r')"
 echo "==> slice2java $version -> $SALIDA"
 rm -rf "$SALIDA"
 mkdir -p "$SALIDA"
-# Rutas relativas a la raiz: funcionan igual en Git Bash (Windows) y en Linux.
 cd "$RAIZ"
 "$SLICE2JAVA" --output-dir src/arquitectura-distribuida/src/main/java-generado \
     src/arquitectura-distribuida/src/main/slice/*.ice

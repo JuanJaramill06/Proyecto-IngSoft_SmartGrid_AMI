@@ -20,7 +20,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** CUC "Administrar lista de eventos" (spec 08 P0, RF-33), detras del Proxy (CATALOGO_ADMINISTRAR). */
 @SpringBootTest
 @AutoConfigureMockMvc
 class CatalogoApiTest {

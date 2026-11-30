@@ -1,13 +1,9 @@
-# Servidor de aplicacion del distribuido. RNF-02: toda la configuracion por variables de
-# entorno, sin secretos. El puerto externo lo publica nginx (spec 10, D-22); adentro es 8080.
 server:
   port: ${PUERTO:8080}
 
 spring:
   application:
     name: servidor-aplicacion
-  # Host por variable de entorno (spec 10 Red, D-24/D-25): dentro del PC del laboratorio
-  # comparte la red de Compose con Postgres, nunca localhost fijo.
   datasource:
     url: jdbc:postgresql://${SMARTGRID_DB_HOST:localhost}:${SMARTGRID_DB_PORT:5432}/${SMARTGRID_DB_NAME:smartgrid}
     username: ${SMARTGRID_DB_USER:smartgrid}
@@ -17,7 +13,6 @@ spring:
       initialization-fail-timeout: -1
       connection-timeout: 5000
   jackson:
-    # Misma API que el monolito (RF-13): snake_case en todo.
     property-naming-strategy: SNAKE_CASE
     serialization:
       write-dates-as-timestamps: false
@@ -27,16 +22,10 @@ smartgrid:
   balance:
     anio: ${SMARTGRID_ANIO_BALANCE:2025}
   ice:
-    # Broker (D-20/D-21): locator de IceGrid hacia maestro-analitica. D-24/D-25: por variable
-    # de entorno siempre, nunca localhost fijo en una corrida oficial.
     locator: ${SMARTGRID_ICE_LOCATOR:SmartGridIceGrid/Locator:tcp -h 127.0.0.1 -p 4061}
     maestro: ${SMARTGRID_ICE_MAESTRO:maestro-analitica}
   cargas:
-    # Carpeta con listado_red.sql (spec 08, RF-09): se ejecuta con psql, que hace el COPY
-    # dentro del contenedor de Postgres (lee /datos alla, no en este servicio).
     sql-dir: ${SMARTGRID_CARGAS_SQL_DIR:db/cargas}
-    # RF-09b: donde vive el dataset que este servicio SI lee por Java (carga de historicos);
-    # el archivo que llega en la peticion se limita a esta carpeta (nunca fuera de ella).
     datos-dir: ${SMARTGRID_CARGAS_DATOS_DIR:/datos}
 
 logging:

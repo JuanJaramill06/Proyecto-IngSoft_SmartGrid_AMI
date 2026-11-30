@@ -18,19 +18,6 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.PriorityQueue;
 
-/**
- * RF-17 con el dataset real: {@code telemetria_ami_piloto.csv} viene agrupado por dispositivo
- * (el año completo de SM-0001, luego el de SM-0002, ...). Leerlo de corrido mandaria un solo
- * medidor a la vez, algo que no se parece a una red real y que en el distribuido cargaria una
- * sola replica del consumidor (el reparto es por medidor). Este lector lo entrega en orden de
- * {@code timestamp}, mezclando todos los dispositivos, como llegarian al COD.
- *
- * <p>Como: (1) encuentra donde empieza el bloque de cada dispositivo con busqueda binaria sobre
- * el archivo (~36 lecturas cortas por dispositivo, sin recorrer los 47 GB); (2) abre un lector por
- * bloque sobre el MISMO canal con lecturas posicionales (sin abrir un archivo por dispositivo);
- * (3) mezcla las cabezas con una cola de prioridad por timestamp. Los bloques cubren el archivo
- * de punta a punta, asi que aunque un archivo no viniera agrupado no se pierde ninguna fila.</p>
- */
 public class LectorDatasetIntercalado implements Iterator<Datagrama>, AutoCloseable {
 
     private static final int BUFER = 32 * 1024;
@@ -66,7 +53,6 @@ public class LectorDatasetIntercalado implements Iterator<Datagrama>, AutoClosea
         }
     }
 
-    /** Cuantos bloques (dispositivos) encontro; util para el reporte y las pruebas. */
     public int bloques() {
         return cabezas.size();
     }
@@ -109,9 +95,6 @@ public class LectorDatasetIntercalado implements Iterator<Datagrama>, AutoClosea
         return campos[columnas.get(nombre)].trim();
     }
 
-    // ------------------------------------------------------------------ busqueda de bloques
-
-    /** Inicio de cada bloque de filas de un mismo meter_id, en orden de archivo. */
     private List<Long> iniciosDeBloque(long inicioDatos) throws IOException {
         List<Long> inicios = new ArrayList<>();
         long pos = inicioDatos;
@@ -126,11 +109,6 @@ public class LectorDatasetIntercalado implements Iterator<Datagrama>, AutoClosea
         return inicios;
     }
 
-    /**
-     * Menor inicio de linea despues de {@code desde} cuyo meter_id no es {@code meter} (o el fin
-     * del archivo). Busqueda binaria sobre bytes: valida porque cada dispositivo ocupa un bloque
-     * contiguo.
-     */
     private long primeraLineaDeOtroMeter(long desde, String meter) throws IOException {
         long bajo = desde + 1;
         long alto = tamano;
@@ -146,7 +124,6 @@ public class LectorDatasetIntercalado implements Iterator<Datagrama>, AutoClosea
         return inicioDeLineaDesde(bajo);
     }
 
-    /** Inicio de la primera linea que empieza en {@code x} o despues. */
     private long inicioDeLineaDesde(long x) throws IOException {
         if (x >= tamano) {
             return tamano;
@@ -179,9 +156,6 @@ public class LectorDatasetIntercalado implements Iterator<Datagrama>, AutoClosea
         return campos[columnas.get("meter_id")].trim();
     }
 
-    // ------------------------------------------------------------------ lector de un bloque
-
-    /** Lee lineas de [posicion, fin) del canal compartido, con su propio bufer. */
     private final class Bloque {
         long posicion;
         final long fin;
@@ -196,7 +170,6 @@ public class LectorDatasetIntercalado implements Iterator<Datagrama>, AutoClosea
             buf.limit(0);
         }
 
-        /** Carga la siguiente linea no vacia como cabeza; {@code false} si el bloque termino. */
         boolean avanzar() throws IOException {
             String l;
             do {

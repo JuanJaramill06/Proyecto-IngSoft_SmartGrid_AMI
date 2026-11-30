@@ -21,15 +21,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Controlador de alarmas (spec 08): consultar, atender y recibir en tiempo real por SSE.
- * Los operadores eligen sus circuitos con {@code ?circuitos=MT-01,MT-02}; cuando entre la
- * seguridad (aplicacion P0), los circuitos saldran de su {@code asignacion_zona}.
- */
 @RestController
 public class AlarmasController {
 
-    /** Una conexion SSE dura a lo sumo esto; el navegador (EventSource) reconecta solo. */
     static final Duration DURACION_SSE = Duration.ofMinutes(30);
 
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
@@ -44,7 +38,6 @@ public class AlarmasController {
         this.sujeto = sujeto;
     }
 
-    /** CUC "Consultar alarmas": {@code GET /api/alarmas?estado=NUEVA&circuitos=MT-01&limite=50}. */
     @GetMapping("/api/alarmas")
     public List<AlarmaJson> consultar(@RequestParam(defaultValue = "NUEVA") EstadoAlarma estado,
                                       @RequestParam(defaultValue = "") Set<String> circuitos,
@@ -52,7 +45,6 @@ public class AlarmasController {
         return servicio.consultar(estado, circuitos, limite);
     }
 
-    /** CUC "Atender alarma": 200 atendida, 404 no existe, 409 ya la atendio otro operador. */
     @PatchMapping("/api/alarmas/{id}")
     public ResponseEntity<?> atender(@PathVariable long id, @RequestBody AtenderJson cuerpo) {
         if (cuerpo.atendidaPor() == null || cuerpo.atendidaPor().isBlank()) {
@@ -69,10 +61,6 @@ public class AlarmasController {
         return ResponseEntity.status(404).body(Map.of("estado", 404, "motivos", List.of("no existe la alarma " + id)));
     }
 
-    /**
-     * CUC S-05 paso 6 "Marcar como normalizada" (R15): 200 normalizada, 404 no existe, 409 si
-     * no esta en atencion o la atiende otro operador.
-     */
     @PatchMapping("/api/alarmas/{id}/normalizada")
     public ResponseEntity<?> normalizar(@PathVariable long id, @RequestBody AtenderJson cuerpo) {
         if (cuerpo.atendidaPor() == null || cuerpo.atendidaPor().isBlank()) {
@@ -91,7 +79,6 @@ public class AlarmasController {
         return ResponseEntity.status(404).body(Map.of("estado", 404, "motivos", List.of("no existe la alarma " + id)));
     }
 
-    /** CUC "Notificar la alarma": suscripcion SSE (Observer, {@code attach}). */
     @GetMapping(value = "/api/alarmas/stream", produces = "text/event-stream")
     public SseEmitter suscribir(@RequestParam(defaultValue = "") Set<String> circuitos) {
         SesionOperadorSSE sesion = new SesionOperadorSSE(new SseEmitter(DURACION_SSE.toMillis()), circuitos, sujeto);

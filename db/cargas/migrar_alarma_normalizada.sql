@@ -1,18 +1,5 @@
--- =============================================================================
--- Migracion para bases ya creadas con el init.sql anterior (estado NUEVA/ATENDIDA):
--- agrega el estado NORMALIZADA y la columna normalizada_en (R15, CUC S-05).
--- Una base nueva no la necesita (init.sql ya trae el esquema completo).
---
---   docker compose exec -T postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
---       -v ON_ERROR_STOP=1 -f /cargas/migrar_alarma_normalizada.sql
---
--- Idempotente: se puede correr de nuevo sin efecto.
--- =============================================================================
-
 BEGIN;
 
--- Tambien pone al dia bases creadas antes de e8f33e1: pgcrypto (scripts/crear-usuario.sh y
--- humo.sh crean usuarios con crypt/gen_salt) y la dead-letter durable del consumidor.
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 CREATE TABLE IF NOT EXISTS lectura_descartada (

@@ -23,12 +23,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Corrida real contra PostgreSQL embebido: compara el balance distribuido (Master-Worker, 3
- * workers) con el recorrido secuencial (el mismo que hace el monolito, un transformador-mes a
- * la vez) sobre los MISMOS datos, para cerrar AC-06-2/AC-13-9 ("el resultado con 3 workers
- * coincide al 100% con el secuencial").
- */
 class MaestroAnaliticaIntegracionTest {
 
     private static final int ANIO = 2025;
@@ -45,7 +39,6 @@ class MaestroAnaliticaIntegracionTest {
         cargarTopologia();
     }
 
-    /** Dos transformadores en el mismo circuito; T-101 cae en ALTO_RIESGO 3 meses seguidos. */
     private void cargarTopologia() {
         sql.actualizar("INSERT INTO circuito (id, nombre, zona) VALUES ('C-1', 'Circuito 1', 'norte')");
         sql.actualizar("INSERT INTO transformador (id, nombre, circuito_id, lat, lon, zona) VALUES "
@@ -67,7 +60,6 @@ class MaestroAnaliticaIntegracionTest {
         return Datagrama.deContrato(meterId, transformerId, instante, 120.0, 0.8, kwh, "NORMAL");
     }
 
-    /** El mismo recorrido transformador-mes que hace el monolito (spec 06), sin distribuir. */
     private List<ResultadoBalance> calcularSecuencial(List<Integer> meses) {
         CalculadorBalance calculador = new CalculadorBalance();
         List<ResultadoBalance> resultados = new ArrayList<>();
@@ -87,14 +79,12 @@ class MaestroAnaliticaIntegracionTest {
 
     @Test
     void elResultadoDistribuidoConTresWorkersCoincideConElSecuencial() {
-        // T-101: perdida alta (macro sube mucho mas que el medidor) en enero, febrero y marzo.
         insertarMes("MACRO-T-101", "T-101", 1, 0, 100_000);
         insertarMes("SM-0001", "T-101", 1, 0, 5_000);
         insertarMes("MACRO-T-101", "T-101", 2, 100_000, 200_000);
         insertarMes("SM-0001", "T-101", 2, 5_000, 10_000);
         insertarMes("MACRO-T-101", "T-101", 3, 200_000, 300_000);
         insertarMes("SM-0001", "T-101", 3, 10_000, 15_000);
-        // T-102: perdida normal todo el periodo.
         insertarMes("MACRO-T-102", "T-102", 1, 0, 10_000);
         insertarMes("SM-0002", "T-102", 1, 0, 9_700);
         insertarMes("MACRO-T-102", "T-102", 2, 10_000, 20_000);
@@ -111,17 +101,14 @@ class MaestroAnaliticaIntegracionTest {
                 .flatMap(m -> m.transformadores().stream())
                 .toList();
 
-        // AC-06-2/AC-13-9: mismo numero de filas y, orden aparte, los mismos valores exactos.
         assertEquals(secuencial.size(), transformadoresDistribuido.size());
         assertEquals(ordenarComoTexto(secuencial), ordenarComoTexto(transformadoresDistribuido));
 
-        // T-101 estuvo en ALTO_RIESGO los 3 meses: D-13 lo marca como hallazgo continuo.
         assertTrue(distribuido.hallazgos().stream()
                 .anyMatch(h -> h.tipo() == TipoHallazgo.TRANSFORMADOR && h.entidadId().equals("T-101")));
         assertFalse(distribuido.hallazgos().stream()
                 .anyMatch(h -> h.entidadId().equals("T-102")));
 
-        // El circuito C-1 consolida ambos transformadores cada mes.
         assertEquals(3, distribuido.meses().stream().mapToLong(m -> m.circuitos().size()).sum());
     }
 
@@ -140,7 +127,6 @@ class MaestroAnaliticaIntegracionTest {
         assertEquals(1, transformadores.size());
         assertEquals("T-101", transformadores.get(0).transformerId());
     }
-
 
     private static List<String> ordenarComoTexto(List<ResultadoBalance> resultados) {
         return resultados.stream()

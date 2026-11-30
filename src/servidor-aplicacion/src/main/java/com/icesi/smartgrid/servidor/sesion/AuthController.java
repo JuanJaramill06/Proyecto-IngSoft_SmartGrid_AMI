@@ -20,17 +20,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * CUC "Iniciar sesion" y "Cerrar sesion" (spec 08 P0, RF-31/RF-31b): token opaco en memoria
- * ({@link AlmacenSesiones}), bloqueo de cuenta al 5.o intento fallido consecutivo (QAW-3) y
- * un log de auditoria con usuario/IP/resultado por cada intento (RNF-04: ya sale en JSON a
- * stdout, por eso no se agrega una tabla nueva solo para esto).
- *
- * <p><b>Alcance de hoy:</b> este controlador deja lista la sesion; el Proxy que exige esa
- * sesion (mas rol y zona) en cada OTRO endpoint todavia no esta conectado (ver
- * docs/decisiones.md D-31) para no arriesgar los endpoints ya probados a horas de la
- * entrega.</p>
- */
 @RestController
 public class AuthController {
 
@@ -72,9 +61,6 @@ public class AuthController {
                     .map(IntentoFallido::bloqueada).orElse(false);
             AUDITORIA.warn("login fallido: usuario={} ip={} bloqueada={}", cuerpo.nombre(), ip, bloqueada);
             if (bloqueada) {
-                // RF-31b: alerta al ADMIN en <1 min. Se deja como log monitoreable (ya es JSON a
-                // stdout, RNF-04); un aviso push a sesiones ADMIN queda para cuando el Proxy de
-                // rol este conectado (D-31).
                 LOG.warn("ALERTA ADMIN: cuenta bloqueada tras 5 intentos fallidos consecutivos: usuario={}",
                         cuerpo.nombre());
             }

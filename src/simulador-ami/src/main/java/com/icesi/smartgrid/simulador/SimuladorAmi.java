@@ -11,12 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Punto de entrada del simulador (docs/specs/05-simulador.md). Junta las piezas de los
- * commits anteriores: lee los parametros de la linea de comandos (RF-19c), construye los
- * dispositivos o el lector del dataset (RF-17), envia por HTTP con reintentos (RF-18/RF-19d)
- * y reporta la tasa real alcanzada al terminar (AC-05-1).
- */
 public final class SimuladorAmi {
 
     private SimuladorAmi() {
@@ -25,10 +19,7 @@ public final class SimuladorAmi {
     public static void main(String[] args) {
         ParametrosSimulacion parametros = ParametrosSimulacion.deArgumentos(args);
         RedInestable redInestable = new RedInestable(parametros.pctRedInestable(), parametros.semilla(), 200);
-        // Claves de dispositivo (spec 08): las mismas variables que usa el monolito/distribuido,
-        // una por tipo (un mismo simulador puede mezclar medidores, macros y terminales).
         Map<TipoDispositivo, String> clavesPorTipo = new EnumMap<>(TipoDispositivo.class);
-        // Solo las definidas: un null en el mapa hacia fallar Map.copyOf al arrancar.
         Map.of(TipoDispositivo.SMART_METER, "SMARTGRID_CLAVE_MEDIDORES",
                 TipoDispositivo.MACROMEDIDOR, "SMARTGRID_CLAVE_MACROS",
                 TipoDispositivo.TERMINAL_CAMPO, "SMARTGRID_CLAVE_TERMINALES").forEach((tipo, variable) -> {
@@ -42,7 +33,6 @@ public final class SimuladorAmi {
         OpcionesDataset opciones = OpcionesDataset.deArgumentos(args);
         ReporteCorrida reporte;
         if (EmisorIce.esIce(parametros.destino())) {
-            // Distribuido (D-26): --destino "ice:SmartGridIceGrid/Locator:tcp -h <host> -p <puerto>"
             try (EmisorIce ice = new EmisorIce(parametros.destino(), redInestable, 5, 50, clavesPorTipo,
                     claveCuadrillas)) {
                 reporte = ejecutar(parametros, opciones, ice, rutaMetricas);
@@ -55,11 +45,6 @@ public final class SimuladorAmi {
         imprimirReporte(reporte, rutaMetricas);
     }
 
-    /**
-     * Corre una simulacion completa y devuelve el reporte; separado de {@code main} para que
-     * las pruebas de integracion puedan pasar un {@link Emisor} de prueba y una ruta de
-     * metricas en un directorio temporal.
-     */
     public static ReporteCorrida ejecutar(ParametrosSimulacion parametros, Emisor emisor, Path rutaMetricas) {
         return ejecutar(parametros, OpcionesDataset.POR_DEFECTO, emisor, rutaMetricas);
     }
@@ -75,15 +60,9 @@ public final class SimuladorAmi {
         }
     }
 
-    /**
-     * RF-17 (rama dataset): el lector recorre el CSV en orden y cada fila sale en su instante
-     * fijo (inicio + n/tasa); el envio lo hace el {@link Despachador}, igual que en la rama
-     * sintetica, asi la lentitud del servidor no baja la tasa ofrecida.
-     */
     private static ReporteCorrida ejecutarDesdeDataset(ParametrosSimulacion parametros, OpcionesDataset opciones,
                                                          Emisor emisor, EscritorMetricas escritor) {
         long intervaloNanos = ProgramadorTasa.intervaloNanos(parametros.tasaMsgPorSegundo());
-        // Respeta --duracion tambien con el dataset (47 GB no se reenvian completos en una corrida).
         long maximo = Math.max(1, ProgramadorTasa.totalMensajesEsperados(parametros.tasaMsgPorSegundo(),
                 parametros.duracionSegundos()));
         InyectorCriticos inyector = new InyectorCriticos(parametros.pctCriticos(), parametros.semilla() + 1000);
@@ -96,8 +75,6 @@ public final class SimuladorAmi {
             for (long n = 0; n < maximo && lector.hasNext() && !Thread.currentThread().isInterrupted(); n++) {
                 Despachador.esperarHasta(inicioNanos + n * intervaloNanos);
                 Datagrama fila = lector.next();
-                // Por defecto la lectura sale con la hora del envio (como un medidor en vivo) y no
-                // choca con el año 2025 ya cargado en la base; --timestamp-original lo conserva.
                 Datagrama lectura = opciones.timestampOriginal() ? fila : Datagrama.deContrato(fila.meterId(),
                         fila.transformerId(), Instant.now(), fila.voltageRms(), fila.activePower(),
                         fila.cumulativeKwh(), fila.eventCode());
@@ -108,10 +85,6 @@ public final class SimuladorAmi {
                 TimeUnit.SECONDS);
     }
 
-    /**
-     * Opciones de la rama dataset: {@code --orden hora|archivo} (por defecto hora, ver
-     * {@link LectorDatasetIntercalado}) y {@code --timestamp-original}.
-     */
     public record OpcionesDataset(boolean ordenPorHora, boolean timestampOriginal) {
         public static final OpcionesDataset POR_DEFECTO = new OpcionesDataset(true, false);
 

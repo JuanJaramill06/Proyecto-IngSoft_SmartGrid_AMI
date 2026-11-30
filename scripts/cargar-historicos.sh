@@ -1,13 +1,4 @@
 #!/usr/bin/env bash
-# Carga la telemetria del año piloto (telemetria_ami_piloto.csv, ~47 GB) en la tabla lectura
-# con COPY (db/cargas/telemetria_anual.sql), en el despliegue indicado. Es la ruta para el
-# dataset real (RF-09b, D-28): la API de carga por JDBC sirve para archivos chicos o de un mes.
-#
-#   bash scripts/cargar-historicos.sh monolito            # año completo (horas en el HDD)
-#   bash scripts/cargar-historicos.sh distribuido 3       # solo marzo de 2025
-#
-# Idempotente: vuelve a cargar el periodo sin duplicar. Antes de correrla en el laboratorio,
-# confirmar que no haya otros equipos midiendo (la carga satura el disco).
 source "$(dirname "$0")/comun.sh"
 
 destino="${1:-}"
@@ -26,7 +17,6 @@ if (( mes == 0 )); then
     truncar="${truncar%, }"
 else
     mm="$(printf '%02d' "$mes")"
-    # Primera linea (encabezado) + filas cuyo timestamp empieza por 2025-MM.
     programa="awk -F, 'NR == 1 || substr(\$3, 1, 7) == \"2025-$mm\"' $ARCHIVO"
     truncar="lectura_2025_$mm"
 fi

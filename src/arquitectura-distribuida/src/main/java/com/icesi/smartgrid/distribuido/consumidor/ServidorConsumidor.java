@@ -18,25 +18,6 @@ import com.zeroc.IceStorm.TopicPrx;
 import java.util.Map;
 import java.util.TimeZone;
 
-/**
- * Proceso del consumidor-datagramas (spec 07; 2 replicas en IceGrid). Base de datos por
- * variables de entorno (RNF-02), igual que el receptor.
- *
- * <p>Dos caminos de entrada en el mismo {@code ConsumidorAdapter}:</p>
- * <ul>
- *   <li><b>Lecturas</b> (At-Most-Once): suscripcion a {@code topic.lecturas} ->
- *       {@link ExtractorDatagrama} (reparto por medidor) -> {@link BuferLecturas} ->
- *       escritores por lotes -> PostgreSQL. Lo que falla de forma repetida va a
- *       {@code lectura_descartada} ({@link DeadLetterPostgres}).</li>
- *   <li><b>Criticos</b> (Exactly-Once en efecto): {@code enviarCritico} twoway desde el
- *       emisor-confiable, identidad {@value ConsumidorCriticosIce#IDENTIDAD} en el replica-group
- *       -> {@link ControlIdempotencia} (inbox) -> PostgreSQL.</li>
- * </ul>
- *
- * <p>Propiedades: {@code SmartGrid.TopicManager}, {@code SmartGrid.Consumidor.Indice} (0..total-1),
- * {@code SmartGrid.Consumidor.Total}, {@code SmartGrid.Consumidor.Bufer} (10000) y
- * {@code SmartGrid.Consumidor.Escritores} (4, 13 §7).</p>
- */
 public final class ServidorConsumidor {
 
     private static final System.Logger LOG = System.getLogger(ServidorConsumidor.class.getName());
@@ -45,12 +26,9 @@ public final class ServidorConsumidor {
     }
 
     public static void main(String[] args) {
-        TimeZone.setDefault(TimeZone.getTimeZone("UTC"));   // RNF-05
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
         InitializationData datos = new InitializationData();
         datos.properties = Util.createProperties(args);
-        // Dos caminos de entrada por el mismo adapter (lecturas oneway y criticos twoway): con
-        // un solo hilo, un ExtractorDatagrama bloqueado (bufer lleno) dejaria tambien esperando
-        // a los criticos detras de el. Igual que el receptor, varios hilos fijos.
         datos.properties.setProperty("Ice.ThreadPool.Server.Size",
                 datos.properties.getPropertyWithDefault("Ice.ThreadPool.Server.Size", "4"));
         datos.properties.setProperty("Ice.ThreadPool.Server.SizeMax",
@@ -85,8 +63,6 @@ public final class ServidorConsumidor {
         com.zeroc.Ice.Identity id = Util.stringToIdentity("consumidor-lecturas-" + indice);
         adapter.add(new ExtractorDatagrama(bufer::producir, indice, total), id);
         adapter.activate();
-        // Proxy DIRECTO: el adapter esta en ReplicaConsumidores, y un proxy indirecto dejaria que
-        // IceGrid entregue las lecturas de esta replica a la otra (que no tiene este objeto).
         ObjectPrx suscriptor = adapter.createDirectProxy(id);
 
         suscribir(EntregaIceStorm.topico(topicos, EntregaIceStorm.TOPICO_LECTURAS), suscriptor);
@@ -94,14 +70,6 @@ public final class ServidorConsumidor {
         return bufer;
     }
 
-    /**
-     * Suscripcion ordenada (cola por suscriptor en IceStorm, entrega en orden). Con identidad fija
-     * por replica: si el proceso se reinicia, rehace la suscripcion en vez de duplicarla.
-     *
-     * <p>{@code retryCount}: sin el, IceStorm da de baja al suscriptor en el PRIMER fallo de
-     * entrega (p. ej. un bufer lleno momentaneo), y sigue dado de baja hasta que el proceso
-     * se reinicia y rehace la suscripcion; con el, reintenta antes de desuscribir.</p>
-     */
     static void suscribir(TopicPrx topico, ObjectPrx suscriptor) {
         Map<String, String> qos = Map.of("reliability", "ordered", "retryCount", "5");
         try {

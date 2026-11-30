@@ -9,11 +9,6 @@ import java.sql.SQLFeatureNotSupportedException;
 import java.util.Map;
 import java.util.logging.Logger;
 
-/**
- * DataSource minimo sobre el driver JDBC de PostgreSQL para los servicios del distribuido (que
- * no usan Spring). Configuracion por variables de entorno, iguales a las del monolito
- * (RNF-02, spec 10): {@code SMARTGRID_DB_HOST/PORT/NAME/USER/PASSWORD}.
- */
 public final class FuenteDatos implements DataSource {
 
     private final String url;
@@ -29,8 +24,6 @@ public final class FuenteDatos implements DataSource {
     public static FuenteDatos delEntorno(Map<String, String> entorno) {
         String clave = entorno.get("SMARTGRID_DB_PASSWORD");
         if (clave == null || clave.isBlank()) {
-            // RNF-02: sin este env var, antes se intentaba conectar sin clave y el error salia
-            // despues (confuso, en el primer SELECT); mejor fallar claro al arrancar.
             throw new IllegalStateException("falta SMARTGRID_DB_PASSWORD");
         }
         String url = "jdbc:postgresql://" + entorno.getOrDefault("SMARTGRID_DB_HOST", "localhost") + ":"
@@ -39,10 +32,6 @@ public final class FuenteDatos implements DataSource {
         return new FuenteDatos(url, entorno.getOrDefault("SMARTGRID_DB_USER", "smartgrid"), clave);
     }
 
-    /**
-     * Con pool (HikariCP), para servicios que escriben a menudo: el receptor guarda cada critico
-     * en el outbox. {@code SMARTGRID_DB_POOL} conexiones (10 por defecto).
-     */
     public static DataSource conPoolDelEntorno(Map<String, String> entorno, String nombre) {
         FuenteDatos base = delEntorno(entorno);
         com.zaxxer.hikari.HikariConfig config = new com.zaxxer.hikari.HikariConfig();
@@ -52,7 +41,7 @@ public final class FuenteDatos implements DataSource {
         config.setPassword(base.clave);
         config.setMaximumPoolSize(Integer.parseInt(entorno.getOrDefault("SMARTGRID_DB_POOL", "10")));
         config.setConnectionTimeout(5000);
-        config.setInitializationFailTimeout(-1);   // arranca aunque la base aun no responda
+        config.setInitializationFailTimeout(-1);
         return new com.zaxxer.hikari.HikariDataSource(config);
     }
 
@@ -73,10 +62,8 @@ public final class FuenteDatos implements DataSource {
 
     @Override
     public void setLogWriter(PrintWriter out) {
-        // sin log propio
     }
 
-    /** Ojo: {@link DriverManager#setLoginTimeout} es global a la JVM, no de esta instancia. */
     @Override
     public void setLoginTimeout(int segundos) {
         DriverManager.setLoginTimeout(segundos);

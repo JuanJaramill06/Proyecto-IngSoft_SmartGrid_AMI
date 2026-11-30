@@ -32,7 +32,6 @@ class ClienteEnvioTest {
                 119.6, 0.8, 100.0, CatalogoEventos.NORMAL);
     }
 
-    /** Arranca un servidor que responde, en orden, los codigos de {@code codigos} para cada POST. */
     private int iniciarServidor(List<Integer> codigos) throws IOException {
         AtomicInteger indice = new AtomicInteger(0);
         servidor = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);

@@ -24,13 +24,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * Flujo sincrono del monolito de punta a punta (RF-10, AC-04-1) contra PostgreSQL embebido.
- * Las pruebas comparten la base: cada una usa medidores/instantes propios. Todas las
- * peticiones llevan la clave de dispositivo correcta (spec 08, {@code ProxyProteccionIngesta}
- * de {@code com.icesi.smartgrid.monolito.ingesta}); {@link #claveDeDispositivoInvalidaDa401}
- * cubre el caso sin clave.
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 @RecordApplicationEvents
@@ -56,7 +49,6 @@ class IngestaSincronaTest {
     @Autowired
     private ApplicationEvents eventosPublicados;
 
-    /** La clave corresponde al tipo de dispositivo que dice ser {@code meterId} (igual que ClavesDispositivo). */
     private static String claveDe(String meterId) {
         TipoDispositivo tipo = TipoDispositivo.deducir(meterId);
         if (tipo == TipoDispositivo.MACROMEDIDOR) {
@@ -97,7 +89,6 @@ class IngestaSincronaTest {
                 .andExpect(jsonPath("$.critico").value(false))
                 .andExpect(jsonPath("$.alarma_id").doesNotExist());
 
-        // Sin zona = UTC (contrato y dataset): cae en enero.
         assertEquals("lectura_2025_01", BaseDatosEmbebida.texto(
                 "SELECT tableoid::regclass::text FROM lectura WHERE meter_id = 'SM-0101' AND ts = '2025-01-01T00:00:30Z'"));
         assertEquals("NORMAL", BaseDatosEmbebida.texto(
@@ -161,8 +152,6 @@ class IngestaSincronaTest {
 
     @Test
     void unDatagramaInvalidoSeRechazaConTodosLosMotivosYNoSePersiste() throws Exception {
-        // 4 motivos: transformer_id, voltage_rms, event_code, y SM-0001 (real, pero de T-101)
-        // tampoco pertenece a T-999 (RF-01, Validador.medidorPerteneceATransformador).
         enviar("/api/datagramas", datagrama("SM-0001", "T-999", "2025-06-01T00:00:00Z", 500.0, "INVENTADO"), "SM-0001")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.estado").value(400))
@@ -247,11 +236,6 @@ class IngestaSincronaTest {
         assertEquals(0, contar("SELECT count(*) FROM lectura WHERE meter_id = 'SM-0401'"));
     }
 
-    /**
-     * Sin meter_id no hay nada que autenticar (ningun tipo de dispositivo se deduce de un campo
-     * vacio): el motivo real (RF-01, "meter_id es obligatorio") no debe quedar escondido detras
-     * de un 401, sin importar que clave se mande.
-     */
     @Test
     void sinMeterIdDa400NoUnaCredencialInvalida() throws Exception {
         mvc.perform(post("/api/datagramas").contentType(MediaType.APPLICATION_JSON)

@@ -29,16 +29,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
 
-/**
- * CUC "Cargar históricos" (RF-09b, AC-03-4): lee el CSV de lecturas linea por linea (mismas
- * columnas del contrato, docs/specs/01), descarta las filas invalidas (Extraer campos) y las
- * cuenta, e inserta el resto en lotes con {@link RepositorioLecturas#insertarLote} (idempotente
- * por {@code (meter_id, ts)}, RF-02). Puede ser el archivo completo o un solo mes.
- *
- * <p>Corre en un hilo de fondo, igual que el balance: una carga a la vez, {@code GET} consulta
- * el progreso sin bloquear. Cada carga tambien queda en {@code carga_historica} para la
- * bitacora (RF-09b).</p>
- */
 @Service
 public class ServicioCargaHistoricos {
 
@@ -71,14 +61,11 @@ public class ServicioCargaHistoricos {
         this.datosDir = Path.of(datosDir).toAbsolutePath().normalize();
     }
 
-    /** @return la carga EN_CURSO, o vacio si ya hay una corriendo */
     public synchronized Optional<Carga> lanzar(Solicitud solicitud) {
         Carga actual = ultima.get();
         if (actual != null && actual.estado() == Estado.EN_CURSO) {
             return Optional.empty();
         }
-        // El archivo viene del cuerpo de la peticion (RF-09b): se limita a datosDir para que
-        // nadie pida una ruta fuera del dataset (p. ej. "../../etc/passwd").
         Path solicitado = datosDir.resolve(solicitud.archivo()).normalize();
         if (!solicitado.startsWith(datosDir)) {
             throw new IllegalArgumentException("el archivo debe estar dentro de " + datosDir);
@@ -130,7 +117,6 @@ public class ServicioCargaHistoricos {
         }
     }
 
-    /** Acepta los encabezados del contrato (ingles) o los del dataset real (español). */
     private static Map<String, Integer> indexarColumnas(String encabezado, String archivo) {
         if (encabezado == null) {
             throw new IllegalArgumentException("el archivo de historicos esta vacio: " + archivo);
@@ -142,7 +128,6 @@ public class ServicioCargaHistoricos {
         }
     }
 
-    /** @return el datagrama de la fila, o {@code null} si alguna columna no se pudo leer (se descarta) */
     private static Datagrama leerFila(String linea, Map<String, Integer> columnas) {
         try {
             String[] campos = linea.split(",", -1);
@@ -163,7 +148,6 @@ public class ServicioCargaHistoricos {
         return campos[columnas.get(nombre)].trim();
     }
 
-    /** Mismos formatos que acepta el contrato (con o sin zona; sin zona se asume UTC, RNF-05). */
     private static Instant leerInstante(String texto) {
         String limpio = texto.replace(' ', 'T');
         try {

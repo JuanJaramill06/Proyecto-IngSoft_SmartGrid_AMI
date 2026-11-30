@@ -7,17 +7,10 @@ import com.icesi.smartgrid.nucleo.persistencia.RepositorioLecturas.ExtremosMedid
 import java.util.Collection;
 import java.util.List;
 
-/**
- * {@code worker-balance} (13 §9): {@code processTask}. La logica es {@code calculador-balance}
- * (ya existe en {@code nucleo.analitica}, D-07/D-08: energia = max-min, clasifica por el
- * umbral de D-08); el worker solo adapta una {@link Tarea} a los {@link Collection} que pide
- * {@link CalculadorBalance#balance}.
- */
 public class WorkerBalance {
 
     private final CalculadorBalance calculador = new CalculadorBalance();
 
-    /** {@code processTask}: calcula el balance del transformador de la tarea para ese mes. */
     public ResultadoBalance procesarTarea(Tarea tarea) {
         Collection<Double> lecturasMacro = tarea.macro().comoLecturas();
         List<Collection<Double>> lecturasPorMedidor = tarea.medidores().stream()
@@ -27,17 +20,6 @@ public class WorkerBalance {
         return calculador.balance(tarea.transformerId(), tarea.mes(), lecturasMacro, lecturasPorMedidor);
     }
 
-    /**
-     * {@code requestTask}/{@code processTask} en bucle (13 §9: "pedir tarea, procesar, devolver
-     * parcial") hasta que la cola no tenga mas trabajo pendiente ni entregado sin confirmar.
-     * Si la cola no tiene nada para dar en este instante pero otro worker todavia tiene una
-     * tarea en curso (que se podria reasignar, RF-29), este worker espera un poco y vuelve a
-     * pedir en vez de terminar: asi un worker sano puede absorber el trabajo de uno que se
-     * cayo sin que el Maestro tenga que relanzarlo. Cada resultado se entrega a
-     * {@code addPartialResult} del Maestro antes de confirmar la tarea.
-     *
-     * @return cuantas tareas proceso este worker
-     */
     public int ejecutar(ColaTrabajos cola, java.util.function.Consumer<ResultadoBalance> addPartialResult) {
         int procesadas = 0;
         while (cola.quedanTareas()) {

@@ -4,11 +4,6 @@ import java.sql.Types;
 import java.time.Instant;
 import java.util.Optional;
 
-/**
- * Bitacora de cargas de históricos (tabla {@code carga_historica}, docs/specs/03, RF-09b):
- * cada carga (completa o de un mes) queda registrada con cuantas filas se pudieron insertar
- * y cuantas se descartaron por invalidas.
- */
 public class RepositorioCargaHistorica {
 
     public enum Estado { EN_CURSO, COMPLETADA, FALLIDA }
@@ -26,7 +21,6 @@ public class RepositorioCargaHistorica {
         this.sql = sql;
     }
 
-    /** Registra el inicio de una carga (EN_CURSO) y devuelve su id. */
     public long iniciar(String archivo, Integer mes) {
         return sql.consultarUno(
                 "INSERT INTO carga_historica (archivo, mes) VALUES (?, ?) RETURNING id",
@@ -61,7 +55,6 @@ public class RepositorioCargaHistorica {
                 });
     }
 
-    /** La carga mas reciente (CUC "Cargar históricos", {@code GET} de estado). */
     public Optional<Carga> ultima() {
         return sql.consultarUno(
                 "SELECT id, archivo, mes, estado, filas_ok, filas_descartadas, inicio, fin "

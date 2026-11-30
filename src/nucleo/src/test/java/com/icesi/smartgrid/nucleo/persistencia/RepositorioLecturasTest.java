@@ -56,8 +56,8 @@ class RepositorioLecturasTest {
                 .mapToObj(i -> lectura("SM-0001", "T-101", Instant.parse("2025-01-01T00:00:00Z")
                         .plusSeconds(30L * i).toString(), 4411 + i * 0.01))
                 .toList());
-        lecturas.insertar(lote.get(0));   // ya estaba
-        lote.add(lote.get(1));            // repetida dentro del mismo lote
+        lecturas.insertar(lote.get(0));
+        lote.add(lote.get(1));
 
         int nuevas = lecturas.insertarLote(lote);
 
@@ -75,11 +75,11 @@ class RepositorioLecturasTest {
         lecturas.insertarLote(List.of(
                 lectura("MACRO-T-101", "T-101", "2025-01-01T00:00:00Z", 1000.0),
                 lectura("MACRO-T-101", "T-101", "2025-01-31T23:59:30Z", 1100.0),
-                lectura("MACRO-T-101", "T-101", "2025-02-01T00:00:00Z", 1500.0),   // febrero: fuera
+                lectura("MACRO-T-101", "T-101", "2025-02-01T00:00:00Z", 1500.0),
                 lectura("SM-0001", "T-101", "2025-01-10T00:00:00Z", 50.0),
-                lectura("SM-0001", "T-101", "2025-01-20T00:00:00Z", 40.0),          // decreciente: no importa el orden
+                lectura("SM-0001", "T-101", "2025-01-20T00:00:00Z", 40.0),
                 lectura("SM-0001", "T-101", "2025-01-15T00:00:00Z", 70.0),
-                lectura("SM-0009", "T-102", "2025-01-15T00:00:00Z", 999.0)));       // otro transformador
+                lectura("SM-0009", "T-102", "2025-01-15T00:00:00Z", 999.0)));
 
         List<ExtremosMedidor> extremos = lecturas.extremosDelMes("T-101", ENERO);
 
@@ -96,7 +96,7 @@ class RepositorioLecturasTest {
                 lectura("MACRO-T-102", "T-102", "2025-03-02T00:00:00Z", 30.0),
                 lectura("MACRO-T-101", "T-101", "2025-03-05T00:00:00Z", 5.0),
                 lectura("SM-0001", "T-101", "2025-03-05T00:00:00Z", 1.0),
-                lectura("SM-0001", "T-101", "2025-04-05T00:00:00Z", 9.0)));          // abril: fuera
+                lectura("SM-0001", "T-101", "2025-04-05T00:00:00Z", 9.0)));
 
         List<ExtremosMedidor> marzo = lecturas.extremosDelMes(YearMonth.of(2025, 3));
 
@@ -107,15 +107,13 @@ class RepositorioLecturasTest {
 
     @Test
     void conCalculadorBalanceReproduceElCasoT101Enero() {
-        // Energias de la referencia (balance_mensual_referencia.csv, T-101, enero):
-        // macro 30 582,36 kWh y medidores 29 516,12 kWh -> perdida 3,49 % (AC-02-2).
         lecturas.insertarLote(List.of(
                 lectura("MACRO-T-101", "T-101", "2025-01-01T00:00:00Z", 100_000.00),
                 lectura("MACRO-T-101", "T-101", "2025-01-31T23:59:30Z", 130_582.36),
                 lectura("SM-0001", "T-101", "2025-01-01T00:00:00Z", 4_411.12),
-                lectura("SM-0001", "T-101", "2025-01-31T23:59:30Z", 19_411.12),       // 15 000,00
+                lectura("SM-0001", "T-101", "2025-01-31T23:59:30Z", 19_411.12),
                 lectura("SM-0002", "T-101", "2025-01-01T00:00:00Z", 800.00),
-                lectura("SM-0002", "T-101", "2025-01-31T23:59:30Z", 15_316.12)));     // 14 516,12
+                lectura("SM-0002", "T-101", "2025-01-31T23:59:30Z", 15_316.12)));
 
         List<ExtremosMedidor> extremos = lecturas.extremosDelMes("T-101", ENERO);
         Collection<Double> macro = extremos.stream().filter(ExtremosMedidor::esMacro)
@@ -137,8 +135,8 @@ class RepositorioLecturasTest {
                 lectura("SM-0002", "T-101", "2025-01-01T00:01:00Z", 3.0),
                 lectura("SM-0001", "T-101", "2025-01-01T00:00:30Z", 2.0),
                 lectura("SM-0001", "T-101", "2025-01-01T00:00:00Z", 1.0),
-                lectura("SM-0001", "T-101", "2025-01-02T00:00:00Z", 9.0),     // fuera del rango
-                lectura("SM-0009", "T-102", "2025-01-01T00:00:30Z", 7.0)));   // otro transformador
+                lectura("SM-0001", "T-101", "2025-01-02T00:00:00Z", 9.0),
+                lectura("SM-0009", "T-102", "2025-01-01T00:00:30Z", 7.0)));
 
         List<Datagrama> primeras = lecturas.deTransformador("T-101",
                 Instant.parse("2025-01-01T00:00:00Z"), Instant.parse("2025-01-02T00:00:00Z"), 2);

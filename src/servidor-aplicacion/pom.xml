@@ -14,17 +14,6 @@
   <artifactId>servidor-aplicacion</artifactId>
   <packaging>jar</packaging>
 
-  <!--
-    docs/specs/07-distribuido.md / 08-aplicacion.md: la API del lado distribuido (RF-13,
-    "misma API en monolito y distribuido"), detras de nginx. Spring Boot igual que
-    monolito-base, para que ambos respondan el mismo JSON por los mismos endpoints aunque
-    adentro uno sea secuencial y el otro reparta con maestro-analitica/worker-balance.
-
-    Este commit trae solo la parte de A (docs/specs/14-reparto.md: "08 Aplicacion P0
-    balance, cargas"): el esqueleto Spring Boot, /salud, y los endpoints de balance/cargas.
-    Sesion, alarmas, SSE, atender y catalogo (B) se agregan despues en el mismo modulo, igual
-    que persistencia/monolito se repartieron dentro de nucleo/monolito-base.
-  -->
   <properties>
     <spring-boot.version>3.4.1</spring-boot.version>
   </properties>
@@ -54,7 +43,6 @@
       <artifactId>nucleo</artifactId>
       <version>${project.version}</version>
     </dependency>
-    <!-- maestro-analitica/worker-balance: el balance aqui reparte, el del monolito no (RF-22). -->
     <dependency>
       <groupId>com.icesi.smartgrid</groupId>
       <artifactId>arquitectura-distribuida</artifactId>
@@ -68,7 +56,6 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-jdbc</artifactId>
     </dependency>
-    <!-- Solo BCryptPasswordEncoder (RF-31): no se trae todo spring-boot-starter-security. -->
     <dependency>
       <groupId>org.springframework.security</groupId>
       <artifactId>spring-security-crypto</artifactId>

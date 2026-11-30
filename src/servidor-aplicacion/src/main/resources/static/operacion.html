@@ -4,18 +4,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Operación COD – Smart Grid AMI</title>
-  <!--
-    Consola operativa (consigna §2.4.5, R4/R9, CUC CU-01 con S-03/S-04/S-05). Vista del patron
-    MVC: solo pinta lo que devuelve la API; el modelo y los permisos viven en el servidor
-    (ProxyProteccionApi). La misma pagina la sirven el monolito y servidor-aplicacion: el
-    contrato HTTP es igual en los dos (RF-13).
-      - Inicio de sesion (S-01):           POST /api/auth/login, /api/auth/logout
-      - Zonas y circuitos asignados (S-03): GET /api/zonas/asignadas, /api/circuitos/{id}
-      - Mapa georreferenciado (CU-01):     lat/lon de cada transformador, color por estado
-      - Alarmas en vivo (Observer, SSE):   GET /api/alarmas/stream?token=...
-      - Atender / normalizar (S-05, R15):  PATCH /api/alarmas/{id}, /api/alarmas/{id}/normalizada
-    Sin librerias externas: el PC del laboratorio puede no tener salida a internet.
-  -->
   <style>
     :root { --fondo:#f6f7f9; --panel:#fff; --borde:#d9dde3; --texto:#1d2330; --tenue:#5b6475;
             --normal:#2e7d4f; --alerta:#c27c0e; --critico:#c0392b; --acento:#2f5fb3; }
@@ -132,7 +120,6 @@
     }
     const hora = t => t ? new Date(t).toLocaleString() : '';
 
-    // ---- Zonas, circuitos y mapa (S-03/S-04), refresco cada 5 s: el estado no tiene SSE (D-33)
     async function cargarZonas() {
       const z = await api('/api/zonas/asignadas');
       if (!z.ok) { $('zonas').textContent = 'Sin permiso para ver el estado de la red.'; return; }
@@ -190,7 +177,6 @@
       });
     }
 
-    // ---- Alarmas (S-05): NUEVA y ATENDIDA de mis circuitos; atender y normalizar
     function filaAlarma(a, llegada) {
       const tr = document.createElement('tr'); tr.id = 'alarma-' + a.id; if (llegada) tr.className = 'llegada';
       [a.id, hora(a.timestamp), a.event_code, a.meter_id, a.transformer_id, a.circuito_id]
@@ -221,7 +207,6 @@
       cargarAlarmas(); cargarZonas();
     }
 
-    // ---- Observer: SSE con el token como parametro (EventSource no manda encabezados)
     function suscribir() {
       fuente?.close();
       const q = new URLSearchParams({ circuitos: circuitos.map(c => c.circuito_id).join(','), token: sesion.token });

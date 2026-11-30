@@ -1,19 +1,8 @@
 # syntax=docker/dockerfile:1
-# =============================================================================
-# Imagen de servidor-aplicacion (docs/specs/07/08/10): API/SSE/UI del distribuido, detras
-# de nginx. Igual patron que src/monolito-base/Dockerfile; aqui ademas se compila
-# arquitectura-distribuida porque servidor-aplicacion la usa para hablar con
-# maestro-analitica por ICE (ServicioBalanceDistribuido).
-#
-# Se construye desde la RAIZ del repositorio:
-#   docker build -f src/servidor-aplicacion/Dockerfile -t smartgrid/servidor-aplicacion .
-# =============================================================================
 
 FROM maven:3.9.6-eclipse-temurin-17-alpine AS compilacion
 WORKDIR /fuente
 
-# Los pom de los CINCO modulos del reactor: Maven los lee todos aunque solo compile uno
-# (sin esto falla con "Child module ... does not exist").
 COPY pom.xml ./
 COPY src/nucleo/pom.xml src/nucleo/
 COPY src/monolito-base/pom.xml src/monolito-base/
@@ -29,8 +18,6 @@ RUN --mount=type=cache,target=/root/.m2 \
 
 FROM eclipse-temurin:17-jre-alpine
 
-# ServicioCargaListadoRed (RF-09) corre "psql" como subproceso DENTRO de este contenedor
-# (no en el de postgres): necesita el cliente, misma version mayor que postgres:16-alpine.
 RUN apk add --no-cache postgresql16-client
 
 RUN addgroup -S smartgrid && adduser -S -G smartgrid smartgrid

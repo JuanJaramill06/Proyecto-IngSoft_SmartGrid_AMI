@@ -18,12 +18,10 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Thread Pool del receptor (13 §7): cola acotada, rechazo 503 y hilos fijos (AC-13-7). */
 class PoolValidacionTest {
 
     private static final Datagrama D = new Datagrama("SM-0001", "T-101", "2025-03-15T09:59:30Z", 120, 0.8, 1, "NORMAL");
 
-    /** Ingesta que se queda "procesando" hasta que la prueba la suelte. */
     private static final class IngestaBloqueada implements Ingesta {
         final CountDownLatch soltar = new CountDownLatch(1);
 
@@ -52,7 +50,6 @@ class PoolValidacionTest {
                 enviadas.add(pool.enviarDatagrama("k", D));
             }
 
-            // 2 procesando + 3 en cola = 5 aceptadas; las otras 15 se rechazan YA, sin esperar.
             long rechazadasYa = enviadas.stream().filter(f -> f.isDone() && f.join().codigo == 503).count();
             assertEquals(15, rechazadasYa);
             assertEquals(15, pool.rechazados());
@@ -73,7 +70,6 @@ class PoolValidacionTest {
 
     @Test
     void porIceElReceptorAtiendeConDespachoAsincrono() {
-        // Cadena real sin IceStorm: ICE (AMD) -> ReceptorIce -> Pool -> Proxy -> respuesta.
         Ingesta eco = new Ingesta() {
             @Override
             public Respuesta enviarDatagrama(String clave, Datagrama d) {

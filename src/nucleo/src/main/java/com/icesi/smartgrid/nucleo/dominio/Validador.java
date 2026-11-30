@@ -7,9 +7,6 @@ import java.util.List;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
-/**
- * Validador del contrato R12 (docs/specs/01-contrato-datagrama.md, RF-01).
- */
 public final class Validador {
 
     private static final Pattern TRANSFORMER_ID = Pattern.compile("^T-\\d{3}$");
@@ -25,7 +22,6 @@ public final class Validador {
         this(topologia, catalogo, Instant::now);
     }
 
-    /** Constructor para pruebas: permite fijar el reloj y hacer determinista la regla de timestamp futuro. */
     public Validador(Topologia topologia, CatalogoEventos catalogo, Supplier<Instant> reloj) {
         if (topologia == null || catalogo == null || reloj == null) {
             throw new IllegalArgumentException("topologia, catalogo y reloj son obligatorios");
@@ -35,7 +31,6 @@ public final class Validador {
         this.reloj = reloj;
     }
 
-    /** RF-01: lista de errores encontrados; vacia significa datagrama valido. */
     public List<String> validar(Datagrama datagrama) {
         List<String> errores = new ArrayList<>();
         validarMeterId(datagrama, errores);
@@ -48,17 +43,10 @@ public final class Validador {
         return errores;
     }
 
-    /** RF-03: clasificacion critico/no critico segun el catalogo vigente (AC-01-3). */
     public boolean esCritico(Datagrama datagrama) {
         return catalogo.esCritico(datagrama.eventCode());
     }
 
-    /**
-     * Spec 01: ademas del patron, un medidor o macromedidor fijo (no un terminal de campo, que
-     * no tiene fila propia en {@code medidor}, ver TipoDispositivo) debe existir en la topologia
-     * y pertenecer al transformador que declara el datagrama; si no, el balance quedaria sucio
-     * con un medidor ajeno o inventado.
-     */
     private void validarMeterId(Datagrama datagrama, List<String> errores) {
         TipoDispositivo tipo = TipoDispositivo.deducir(datagrama.meterId());
         if (tipo == null) {
@@ -106,7 +94,6 @@ public final class Validador {
         }
     }
 
-    /** Una secuencia decreciente de cumulative_kwh no se rechaza aqui: el analisis la reporta como anomalia. */
     private void validarCumulativeKwh(Datagrama datagrama, List<String> errores) {
         if (datagrama.cumulativeKwh() < 0) {
             errores.add("cumulative_kwh negativo: " + datagrama.cumulativeKwh());

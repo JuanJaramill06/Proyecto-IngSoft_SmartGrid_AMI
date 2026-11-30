@@ -14,13 +14,6 @@
   <artifactId>simulador-ami</artifactId>
   <packaging>jar</packaging>
 
-  <!--
-    docs/specs/05-simulador.md: simulador concurrente de los tres tipos de dispositivo AMI.
-    Depende solo de nucleo (Datagrama, TipoDispositivo, CatalogoEventos, OrigenEvento) para
-    compartir el modelo de dominio con monolito/distribuido (D-15); el envio HTTP usa
-    java.net.http.HttpClient (JDK, sin dependencia extra) y el JSON del contrato se arma a
-    mano (snake_case fijo, ver 01-contrato-datagrama.md), asi que no hace falta Jackson aqui.
-  -->
   <properties>
     <maven.compiler.release>17</maven.compiler.release>
   </properties>
@@ -32,7 +25,6 @@
       <version>${project.version}</version>
     </dependency>
 
-    <!-- D-26: emisor ICE hacia receptor-datagramas (contrato Slice generado en ese modulo). -->
     <dependency>
       <groupId>com.icesi.smartgrid</groupId>
       <artifactId>arquitectura-distribuida</artifactId>
@@ -53,11 +45,6 @@
         <artifactId>maven-surefire-plugin</artifactId>
         <version>3.2.5</version>
       </plugin>
-      <!--
-        Jar ejecutable autocontenido (RF-41): java -jar simulador-ami-1.0.0-ejecutable.jar ...
-        Antes era un jar comun con Main-Class y fallaba con NoClassDefFoundError (nucleo no
-        iba adentro); el shade mete nucleo, ICE y el contrato Slice en un solo jar.
-      -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-shade-plugin</artifactId>

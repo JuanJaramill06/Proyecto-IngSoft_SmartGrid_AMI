@@ -13,12 +13,6 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Misma traduccion que el monolito (RF-13, RF-04): base caida o saturada, o la red aun sin
- * cargar ({@code ContextoRed.exigir()}), es 503 (el dispositivo/cliente reintenta), no un 500
- * generico de Spring. Los endpoints de usuarios/roles/permisos/asignaciones (08 P1) agregan
- * {@link SolicitudInvalidaException} para el 400 con todos los motivos.
- */
 @RestControllerAdvice
 public class ManejadorErrores {
 
@@ -29,7 +23,6 @@ public class ManejadorErrores {
         return respuesta(HttpStatus.BAD_REQUEST, e.motivos());
     }
 
-    /** Falta un parametro obligatorio (p. ej. {@code ?desde=} en /api/transformadores/{id}/lecturas). */
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<Map<String, Object>> parametroFaltante(MissingServletRequestParameterException e) {
         return respuesta(HttpStatus.BAD_REQUEST, List.of(e.getParameterName() + " es obligatorio"));

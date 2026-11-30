@@ -19,15 +19,10 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-/**
- * Reliable Messaging, lado emisor (13 §6) contra PostgreSQL embebido con el esquema real: outbox
- * antes de enviar, confirmacion twoway, reintento de pendientes y deduplicacion del primer salto.
- */
 class EmisorConfiableTest {
 
     private static EmbeddedPostgres servidor;
 
-    /** Consumidor de criticos falso: recibe o "esta caido". */
     private static final class ConsumidorFalso implements EmisorConfiable.Destino {
         final List<LecturaValidada> recibidos = new CopyOnWriteArrayList<>();
         final java.util.concurrent.atomic.AtomicInteger llamadas = new java.util.concurrent.atomic.AtomicInteger();
@@ -96,14 +91,10 @@ class EmisorConfiableTest {
 
     @Test
     void conElConsumidorCaidoNoSePierdeYSeEntregaAlVolver() {
-        // AC-07-2 / AC-13-6, lado emisor: el critico queda en disco y llega cuando el consumidor vuelve.
         consumidor.caido = true;
-        emisor.entregar(critico("SM-0002", "2025-03-15T10:00:00Z"));   // no lanza: el receptor responde 202
+        emisor.entregar(critico("SM-0002", "2025-03-15T10:00:00Z"));
         emisor.reintentarPendientes();
 
-        // intentos ahora cuenta las RONDAS de reintento (reclamarPendientes), no cada llamada:
-        // entregar() lo intenta una vez sin reclamarlo (el primer salto, no una ronda) y falla
-        // sin contarlo; la ronda de reintentarPendientes lo reclama por primera vez (1).
         assertEquals("PENDIENTE 1", estado("SM-0002"));
         assertEquals(0, consumidor.recibidos.size());
 
@@ -131,14 +122,11 @@ class EmisorConfiableTest {
 
     @Test
     void unConsumidorCaidoCortaLaRondaEnElPrimerFalloSinIntentarElResto() {
-        // Antes: se intentaban los 500 pendientes uno por uno aunque el consumidor siguiera
-        // caido, cada uno esperando el timeout de invocacion. Ahora el primer fallo de conexion
-        // corta la ronda: el consumidor falso solo recibe UNA llamada, no tres.
         consumidor.caido = true;
         emisor.entregar(critico("SM-0010", "2025-03-15T10:00:00Z"));
         emisor.entregar(critico("SM-0011", "2025-03-15T10:00:01Z"));
         emisor.entregar(critico("SM-0012", "2025-03-15T10:00:02Z"));
-        consumidor.llamadas.set(0);   // solo contar las llamadas de la ronda, no las de entregar()
+        consumidor.llamadas.set(0);
 
         assertEquals(0, emisor.reintentarPendientes());
 
@@ -163,7 +151,7 @@ class EmisorConfiableTest {
         LecturaValidada c = critico("SM-0003", "2025-03-15T10:00:00Z");
 
         emisor.entregar(c);
-        emisor.entregar(c);   // el simulador reintento (primer salto, RF-19d)
+        emisor.entregar(c);
 
         assertEquals(1, consumidor.recibidos.size());
         assertEquals(1L, sql.consultar("SELECT count(*) FROM outbox_critico", f -> f.getLong(1)).get(0));
@@ -195,12 +183,12 @@ class EmisorConfiableTest {
 
             @Override
             public void publicarLectura(LecturaValidada l) {
-                aIceStorm.add(l.datagrama.meterId);   // At-Most-Once, sin outbox
+                aIceStorm.add(l.datagrama.meterId);
             }
 
             @Override
             public void entregarCritico(LecturaValidada l) {
-                real.entregarCritico(l);              // Exactly-Once en efecto, con outbox
+                real.entregarCritico(l);
             }
         };
 

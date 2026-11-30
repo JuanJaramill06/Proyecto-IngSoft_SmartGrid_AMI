@@ -1,30 +1,3 @@
-# =============================================================================
-# Despliegue del DISTRIBUIDO (docs/specs/07/10, RF-38/RF-39/RF-40, D-20/D-21/D-26).
-# Corre DENTRO del PC del laboratorio (D-24/D-25); se opera por SSH.
-#
-#   cd despliegue/distribuido
-#   cp .env.ejemplo .env        # y poner una clave en SMARTGRID_DB_PASSWORD
-#   docker compose up -d --build
-#   docker compose ps           # todos "healthy" en < 3 min (AC-10-1)
-#
-# Presupuesto de recursos (spec 10, RNF-01): los MISMOS limites totales que el monolito.
-#   - postgres: 1,5 CPU / 6 GB (igual que en el monolito).
-#   - icegrid: IceGrid Registry + receptor + consumidor + IceStorm + maestro-analitica + los
-#     3 workers son procesos hijos de UN solo icegridnode (asi los activa
-#     despliegue/distribuido/icegrid/smartgrid.xml; lo mismo prueban IceGridMaestroTest e
-#     IceGridReceptorTest con un icegridnode real). Docker Compose no puede poner un limite
-#     de cgroup distinto a cada proceso hijo dentro de un mismo contenedor (igual limitacion
-#     que ya aceptan monolito/docker-compose.yml al juntar sus 5 componentes en un proceso),
-#     asi que el limite de este contenedor es la suma del peor de los dos escenarios en que
-#     NO corren ambos a la vez (spec 10): ingesta (registro 0,3 + receptor 0,7 + consumidor
-#     0,8 = 1,8 CPU) o analisis anual (registro 0,2 + maestro 0,2 + 3 workers x 0,5 = 1,9
-#     CPU); se redondea a 2,0 CPU / 5 GB.
-#   - servidor-aplicacion: 0,3 CPU / 1 GB.
-#   - nginx: 0,2 CPU / 128 MB.
-#   - el simulador (0,6 CPU / 1 GB) se agrega con su propia imagen cuando la tenga.
-# Son limites, no reservas (D-11). No se ejecuta al mismo tiempo que smartgrid_mono (RNF-01).
-# =============================================================================
-
 name: smartgrid_dist
 
 services:
@@ -57,9 +30,6 @@ services:
           memory: 6g
     restart: unless-stopped
 
-  # Broker (POSA 1, D-20/D-21): IceGrid Registry + receptor + consumidor + IceStorm +
-  # maestro-analitica + 3 workers, todos activados por el mismo icegridnode de
-  # src/arquitectura-distribuida/docker/entrypoint.sh.
   icegrid:
     build:
       context: ../..
@@ -83,7 +53,6 @@ services:
       - icegrid_data:/app/datos-icegrid
       - ../../despliegue/distribuido/icegrid/smartgrid.xml:/descriptor/smartgrid.xml:ro
     ports:
-      # Solo desde el propio PC (D-25); para el tunel SSH de icegridadmin si hace falta operar.
       - "127.0.0.1:${SMARTGRID_ICEGRID_PUERTO_HOST:-14061}:4061"
     depends_on:
       postgres:
@@ -108,8 +77,6 @@ services:
       SMARTGRID_DB_PASSWORD: ${SMARTGRID_DB_PASSWORD:?falta SMARTGRID_DB_PASSWORD en .env}
       SMARTGRID_DB_POOL: ${SMARTGRID_DB_POOL:-10}
       SMARTGRID_ANIO_BALANCE: ${SMARTGRID_ANIO_BALANCE:-2025}
-      # Broker (D-20/D-21): localiza a maestro-analitica por el nombre del servicio, nunca
-      # localhost fijo (D-24/D-25).
       SMARTGRID_ICE_LOCATOR: "SmartGridIceGrid/Locator:tcp -h icegrid -p 4061"
       SMARTGRID_ICE_MAESTRO: maestro-analitica
       SMARTGRID_CARGAS_SQL_DIR: /app/cargas

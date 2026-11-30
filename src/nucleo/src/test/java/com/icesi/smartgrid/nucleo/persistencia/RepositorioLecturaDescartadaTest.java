@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-/** Dead-letter real (13 §5, RF-30b): una tabla, no un topico IceStorm sin suscriptor. */
 class RepositorioLecturaDescartadaTest {
 
     @Test

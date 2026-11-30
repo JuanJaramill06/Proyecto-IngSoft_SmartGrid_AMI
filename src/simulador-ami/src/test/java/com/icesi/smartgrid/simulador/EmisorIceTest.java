@@ -25,7 +25,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** El emisor ICE del simulador (D-26) contra un servant ICE real en un adapter local. */
 class EmisorIceTest {
 
     private Communicator servidor;

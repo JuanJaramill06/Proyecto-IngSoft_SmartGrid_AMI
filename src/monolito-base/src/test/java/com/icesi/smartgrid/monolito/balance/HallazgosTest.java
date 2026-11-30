@@ -12,10 +12,8 @@ import java.util.TreeMap;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/** D-13 (racha >= 3 meses consecutivos en ALTO_RIESGO), coherente con CalculadorBalance. */
 class HallazgosTest {
 
-    /** Perdida % por mes a partir de un texto: "1:3 2:15 3:12" (mes:perdida). */
     private static Map<String, Map<Integer, Double>> serie(String entidad, String texto) {
         Map<Integer, Double> porMes = new TreeMap<>();
         for (String par : texto.trim().split("\\s+")) {
@@ -42,7 +40,6 @@ class HallazgosTest {
 
     @Test
     void unMesFaltanteCortaLaRacha() {
-        // Sin datos de marzo no hay tres meses CONSECUTIVOS.
         assertEquals(List.of(), hallazgos("1:15 2:15 4:15 5:15"));
     }
 

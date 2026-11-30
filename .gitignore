@@ -5,5 +5,4 @@ target/
 .vscode/
 .DS_Store
 metricas/*.csv
-# Claves de cada despliegue (RNF-02): solo se versiona el .env.ejemplo.
 .env

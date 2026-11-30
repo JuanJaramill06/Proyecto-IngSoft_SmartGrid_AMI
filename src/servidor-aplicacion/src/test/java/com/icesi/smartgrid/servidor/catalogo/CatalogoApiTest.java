@@ -20,7 +20,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** CUC "Administrar lista de eventos" (spec 08 P0, RF-33), lado distribuido. Misma API que el monolito (RF-13). */
 @SpringBootTest
 @AutoConfigureMockMvc
 class CatalogoApiTest {

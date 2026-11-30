@@ -17,11 +17,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/**
- * Observer de 13 §2 en el lado distribuido: attach/detach/filtro por zona/lapsed listeners
- * (mismos casos que el {@code AlarmaSujetoTest} del monolito, la logica de notificacion es
- * igual) mas el sondeo propio de D-30 ({@code revisarNuevas}).
- */
 class AlarmaSujetoTest {
 
     private static final class ObservadorDePrueba implements IObs {
@@ -106,11 +101,9 @@ class AlarmaSujetoTest {
         assertEquals(20, sesiones.stream().filter(s -> s.recibidas.contains(1L)).count());
     }
 
-    /** D-30: solo se notifican las alarmas por encima de la marca ya vista, en orden de id. */
     @Test
     void revisarNuevasSoloAvisaLasAlarmasPorEncimaDeLaMarcaYEnOrden() {
         RepositorioAlarmas repo = mock(RepositorioAlarmas.class);
-        // porEstado devuelve DESC por creada_en/id, igual que la consulta real.
         when(repo.porEstado(eq(EstadoAlarma.NUEVA), any(Integer.class)))
                 .thenReturn(List.of(registrada(3, "MT-01"), registrada(2, "MT-02"), registrada(1, "MT-01")));
         AlarmaSujeto sujeto = new AlarmaSujeto(repo);

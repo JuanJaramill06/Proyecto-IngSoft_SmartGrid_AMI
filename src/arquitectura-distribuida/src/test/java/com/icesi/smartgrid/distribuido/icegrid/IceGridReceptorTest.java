@@ -36,15 +36,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-/**
- * Broker (13 §4, D-21/D-26) de punta a punta con IceGrid REAL: un nodo con registro colocado
- * carga despliegue/distribuido/icegrid/smartgrid.xml (IceStorm + 2 receptores en un
- * replica-group) y un cliente llama a "receptor-datagramas" SOLO por identidad. Comprueba que
- * IceGrid reparte entre las dos replicas y que el receptor completo responde (202, 401, 400,
- * critico guardado en el outbox aunque el consumidor no este desplegado).
- *
- * <p>Necesita ZeroC Ice 3.7 instalado (icegridnode, icegridadmin, icebox); si no esta, se omite.</p>
- */
 class IceGridReceptorTest {
 
     @TempDir
@@ -70,7 +61,6 @@ class IceGridReceptorTest {
             s.execute("INSERT INTO circuito VALUES ('MT-01','Norte','Comuna 2')");
             s.execute("INSERT INTO transformador VALUES ('T-101','S01','MT-01',3.46,-76.51,'Comuna 2')");
             s.execute("INSERT INTO medidor VALUES ('MACRO-T-101','T-101',TRUE), ('SM-0001','T-101',FALSE)");
-            // Medidores de las pruebas de AC: SM-1xxx (rafaga de lecturas) y SM-2xxx (criticos).
             s.execute("INSERT INTO medidor SELECT 'SM-' || i, 'T-101', FALSE FROM generate_series(1000, 1099) i");
             s.execute("INSERT INTO medidor SELECT 'SM-' || i, 'T-101', FALSE FROM generate_series(2000, 2029) i");
         }
@@ -98,7 +88,6 @@ class IceGridReceptorTest {
                 "--Ice.Config=" + configNodo)
                 .directory(dir.toFile()).redirectErrorStream(true).redirectOutput(dir.resolve("nodo.log").toFile());
         Map<String, String> env = pb.environment();
-        // Los servidores heredan el entorno del nodo: base y claves NO van en el descriptor (RNF-02).
         env.put("PATH", binIce + java.io.File.pathSeparator + env.getOrDefault("PATH", ""));
         env.put("SMARTGRID_DB_HOST", "127.0.0.1");
         env.put("SMARTGRID_DB_PORT", String.valueOf(postgres.getPort()));
@@ -117,7 +106,6 @@ class IceGridReceptorTest {
             return true;
         }, 20, "el registro de IceGrid no arranco");
 
-        // Cargar la aplicacion (lo mismo que hara el script de despliegue).
         String classpath = System.getProperty("java.class.path");
         Path comandos = dir.resolve("comandos.txt");
         Files.writeString(comandos, "application add \"" + raiz.resolve("despliegue/distribuido/icegrid/smartgrid.xml")
@@ -135,7 +123,6 @@ class IceGridReceptorTest {
                 Files.writeString(parar, "node shutdown nodo1\n");
                 admin(parar);
             } catch (Exception | AssertionError ignorada) {
-                // si el nodo ya no responde, se fuerza abajo
             }
             nodo.waitFor(20, TimeUnit.SECONDS);
             nodo.descendants().forEach(ProcessHandle::destroyForcibly);
@@ -150,7 +137,6 @@ class IceGridReceptorTest {
     }
 
     private static ServicioIngestaPrx receptorSinCacheDeConexion() {
-        // Sin cache: cada llamada vuelve a preguntar al Broker -> se ve el round-robin.
         return ServicioIngestaPrx.uncheckedCast(cliente.stringToProxy("receptor-datagramas")
                 .ice_connectionCached(false).ice_locatorCacheTimeout(0));
     }
@@ -166,12 +152,8 @@ class IceGridReceptorTest {
         Instant base = Instant.now().truncatedTo(ChronoUnit.SECONDS).minusSeconds(60);
         int[] enviados = {0};
         String[] ultima = {"(ninguna)"};
-        // Las dos replicas arrancan a la vez pero cada una carga la red desde la base: se espera
-        // hasta ver respuestas 202 de DOS adapters distintos (cada llamada pregunta al Broker).
         try {
             esperar(() -> {
-                // UNA consulta al Broker por vuelta: se obtiene la conexion y se envia por ella
-                // (dos consultas por vuelta caerian siempre en la misma replica del round-robin).
                 com.zeroc.Ice.Connection conexion = receptor.ice_getConnection();
                 Respuesta r = receptor.ice_fixed(conexion).enviarDatagrama("clave-sm",
                         datagrama("SM-0001", "NORMAL", base.plusMillis(enviados[0]++)));
@@ -201,7 +183,6 @@ class IceGridReceptorTest {
                 new Datagrama("SM-0001", "T-999", ts.toString(), 500, 0.8, 1, "NORMAL")).codigo);
         Respuesta critico = receptor.enviarDatagrama("clave-sm", datagrama("SM-0001", "LAST_GASP", ts));
 
-        // Receptor -> outbox -> enviarCritico (consumidor localizado por IceGrid) -> inbox -> alarma.
         assertEquals(202, critico.codigo);
         assertTrue(critico.critico);
         esperar(() -> "CONFIRMADO".equals(texto("SELECT estado FROM outbox_critico WHERE event_code = 'LAST_GASP'"))
@@ -209,16 +190,13 @@ class IceGridReceptorTest {
                 60, "el critico debio llegar al consumidor y quedar como alarma");
     }
 
-    /** AC-07-1: bajo rafaga, TODO lo que el receptor acepto (202) termina persistido en lectura. */
     @Test
     void ac07_1_todoLoAceptadoBajoRafagaQuedaPersistido() throws Exception {
         ServicioIngestaPrx receptor = receptorSinCacheDeConexion();
-        // Listo = el receptor acepta Y un consumidor ya persistio (suscripcion hecha; At-Most-Once
-        // descarta lo publicado sin suscriptor).
         esperar(() -> receptor.enviarDatagrama("clave-sm", datagrama("SM-0001", "NORMAL", Instant.now())).codigo == 202
                 && Integer.parseInt(texto("SELECT count(*) FROM lectura WHERE meter_id = 'SM-0001'")) > 0,
                 90, "receptor y consumidores no quedaron listos");
-        Thread.sleep(3000);   // las dos replicas del consumidor suscritas
+        Thread.sleep(3000);
 
         Instant base = Instant.now().truncatedTo(ChronoUnit.SECONDS).minusSeconds(600);
         List<CompletableFuture<Respuesta>> envios = new ArrayList<>();
@@ -243,11 +221,10 @@ class IceGridReceptorTest {
                     + texto("SELECT count(DISTINCT meter_id) FROM lectura WHERE meter_id BETWEEN 'SM-1000' AND 'SM-1099'")
                     + "\n" + e.getMessage(), e);
         }
-        Thread.sleep(2000);   // y ninguna se escribe dos veces
+        Thread.sleep(2000);
         assertEquals(total, Long.parseLong(texto(cuenta)));
     }
 
-    /** AC-07-2 / AC-13-6: con un consumidor caido 10 s, ningun critico se pierde ni se duplica. */
     @Test
     void ac07_2_conUnConsumidorCaidoNingunCriticoSePierdeNiSeDuplica() throws Exception {
         ServicioIngestaPrx receptor = receptorSinCacheDeConexion();
@@ -264,7 +241,7 @@ class IceGridReceptorTest {
             assertEquals(202, r.codigo);
             assertTrue(r.critico);
         }
-        Thread.sleep(Math.max(0, 10_000 - (System.currentTimeMillis() - inicio)));   // caido ~10 s
+        Thread.sleep(Math.max(0, 10_000 - (System.currentTimeMillis() - inicio)));
         Path volver = dir.resolve("volver-consumidor.txt");
         Files.writeString(volver, "server enable consumidor-0\nserver start consumidor-0\n");
         admin(volver);
@@ -275,8 +252,6 @@ class IceGridReceptorTest {
         assertEquals("30", texto("SELECT count(DISTINCT meter_id) FROM alarma WHERE event_code = 'TAMPER_ALARM'"),
                 "ninguno duplicado");
     }
-
-    // ------------------------------------------------------------------ utilidades
 
     private static void admin(Path comandos) throws Exception {
         Process p = new ProcessBuilder(binIce.resolve(ejecutable("icegridadmin")).toString(),

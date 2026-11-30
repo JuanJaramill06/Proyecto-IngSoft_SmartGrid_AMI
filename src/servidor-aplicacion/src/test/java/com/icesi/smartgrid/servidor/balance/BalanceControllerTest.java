@@ -41,9 +41,6 @@ class BalanceControllerTest {
     @MockitoBean
     private RepositorioBalance resultados;
 
-    // ProxyProteccionApi (web, HandlerInterceptor) entra en el slice; BalanceController SI
-    // esta en sus reglas (BALANCE_EJECUTAR/BALANCE_CONSULTAR), asi que hay que simular una
-    // sesion ANALISTA con permiso.
     @MockitoBean
     private AlmacenSesiones sesiones;
 

@@ -15,8 +15,6 @@ class WorkerBalanceTest {
 
     @Test
     void procesaTareaReproduceElCasoT101Enero() {
-        // Mismos valores que RepositorioLecturasTest.conCalculadorBalanceReproduceElCasoT101Enero
-        // (AC-02-2): macro 30 582,36 kWh, medidores 29 516,12 kWh, perdida 3,49 %, NORMAL.
         ExtremosMedidor macro = new ExtremosMedidor("T-101", "MACRO-T-101", true, 100_000.00, 130_582.36, 2);
         ExtremosMedidor sm1 = new ExtremosMedidor("T-101", "SM-0001", false, 4_411.12, 19_411.12, 2);
         ExtremosMedidor sm2 = new ExtremosMedidor("T-101", "SM-0002", false, 800.00, 15_316.12, 2);

@@ -15,11 +15,6 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.Set;
 
-/**
- * CUC "Administrar roles, usuarios y permisos" (spec 08 P1, RF-35e): catalogo de roles y
- * sus permisos. El Proxy de proteccion (13 §2) consulta {@code tienePermiso} en cada
- * endpoint protegido; este controlador mantiene esa tabla (`rol_permiso`).
- */
 @RestController
 public class RolesController {
 

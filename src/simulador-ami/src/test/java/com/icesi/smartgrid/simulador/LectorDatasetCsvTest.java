@@ -61,7 +61,6 @@ class LectorDatasetCsvTest {
 
     @Test
     void leeElFormatoRealDelDatasetDelLaboratorio(@TempDir Path dir) throws IOException {
-        // Encabezado y filas tal cual telemetria_ami_piloto.csv (columnas en español, fecha sin zona).
         Path csv = dir.resolve("telemetria_ami_piloto.csv");
         Files.writeString(csv, String.join("\n",
                 "meter_id,transformer_id,timestamp,voltaje_rms,potencia_activa_kw,energia_acumulada_kwh,codigo_evento",

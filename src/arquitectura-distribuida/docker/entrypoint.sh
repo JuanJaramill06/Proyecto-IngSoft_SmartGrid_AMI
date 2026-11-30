@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Entrypoint del contenedor "icegrid" (despliegue/distribuido): levanta un icegridnode CON
-# registro colocado (igual que IceGridMaestroTest/IceGridReceptorTest, que ya prueban este
-# mismo patron de arranque de punta a punta) y, la primera vez, le carga la aplicacion
-# SmartGrid (despliegue/distribuido/icegrid/smartgrid.xml) que registra receptor, consumidor,
-# IceStorm, maestro-analitica y los 3 workers (D-20/D-21).
 set -euo pipefail
 
 DATOS=/app/datos-icegrid
@@ -28,13 +23,8 @@ IceGridAdmin.Username=admin
 IceGridAdmin.Password=admin
 EOF
 
-# Variables que smartgrid.xml necesita del entorno (ver su propio encabezado).
 JAVA_BIN="$(command -v java)"
 CLASSPATH="/app/app.jar:/app/lib/*"
-# "host" = el nombre del propio servicio Compose: asi el adapter de maestro-analitica (el
-# unico al que llama otro contenedor, servidor-aplicacion) publica un endpoint que se
-# resuelve por el DNS interno de Compose, no 127.0.0.1 (que adentro de ESTE contenedor no
-# significa lo mismo que afuera).
 HOST="${ICEGRID_HOST:-icegrid}"
 
 echo "[entrypoint] arrancando icegridnode (registro colocado)"
@@ -44,8 +34,6 @@ NODO_PID=$!
 cleanup() { kill "$NODO_PID" 2>/dev/null || true; wait "$NODO_PID" 2>/dev/null || true; }
 trap cleanup TERM INT
 
-# Espera a que el registro responda antes de cargar la aplicacion (icegridadmin necesita
-# conectarse ya, el mismo patron de espera que IceGridMaestroTest).
 echo "[entrypoint] esperando al registro de IceGrid"
 for _ in $(seq 1 60); do
     if icegridadmin --Ice.Config="$CONFIG" -e "registry list" > /dev/null 2>&1; then

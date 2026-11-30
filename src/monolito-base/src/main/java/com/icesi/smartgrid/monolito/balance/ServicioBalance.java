@@ -36,16 +36,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
-/**
- * Balance de energia anual del monolito (docs/specs/04 RF-12 y 06): un solo hilo recorre los
- * meses en orden. Por cada mes, una consulta trae el minimo y maximo de cada medidor de toda
- * la particion; con eso {@link CalculadorBalance} (nucleo, el mismo que usan los workers del
- * distribuido) calcula cada transformador y consolida cada circuito.
- *
- * <p>Una ejecucion del ano completo puede tardar mucho (47 GB en un HDD), asi que no se hace
- * dentro de la peticion HTTP: corre en UN hilo de fondo y la API consulta su estado. Solo
- * una ejecucion a la vez. Mide tiempo, CPU y memoria pico (RF-23, AC-04-3).</p>
- */
 @Service
 public class ServicioBalance {
 
@@ -53,7 +43,6 @@ public class ServicioBalance {
 
     public enum EstadoEjecucion { EN_CURSO, COMPLETADA, FALLIDA }
 
-    /** Que se pidio calcular. Vacio = todo (12 meses, todos los transformadores). */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record Solicitud(Set<Integer> meses, Set<String> transformadores) {
 
@@ -62,13 +51,11 @@ public class ServicioBalance {
             transformadores = transformadores == null ? Set.of() : Set.copyOf(transformadores);
         }
 
-        /** RF-24b: un subconjunto es el modo demo; no toca los hallazgos del ano completo. */
         boolean esCompleta() {
             return meses.isEmpty() && transformadores.isEmpty();
         }
     }
 
-    /** Estado y medicion de una ejecucion (lo que va a la tabla de E6). */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record Ejecucion(long numero, EstadoEjecucion estado, Solicitud solicitud, Instant inicio, Instant fin,
                             Long duracionMs, Long cpuMs, Long memoriaPicoMb, int transformadoresCalculados,
@@ -80,7 +67,6 @@ public class ServicioBalance {
     private final RepositorioBalance balance;
     private final int anio;
     private final CalculadorBalance calculador = new CalculadorBalance();
-    // Un solo hilo: el monolito calcula en serie (RF-12). El distribuido reparte entre workers.
     private final ExecutorService hilo = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "balance-anual");
         t.setDaemon(true);
@@ -97,13 +83,6 @@ public class ServicioBalance {
         this.anio = anio;
     }
 
-    // ------------------------------------------------------------------ API
-
-    /**
-     * Lanza una ejecucion en el hilo de fondo.
-     *
-     * @return la ejecucion EN_CURSO, o vacio si ya hay una corriendo
-     */
     public synchronized Optional<Ejecucion> lanzar(Solicitud solicitud) {
         Ejecucion actual = ultima.get();
         if (actual != null && actual.estado() == EstadoEjecucion.EN_CURSO) {
@@ -119,8 +98,6 @@ public class ServicioBalance {
     public Optional<Ejecucion> ultimaEjecucion() {
         return Optional.ofNullable(ultima.get());
     }
-
-    // ------------------------------------------------------------------ calculo
 
     private Ejecucion ejecutar(Ejecucion inicial) {
         Solicitud solicitud = inicial.solicitud();
@@ -178,7 +155,6 @@ public class ServicioBalance {
                            int sinDatos) {
     }
 
-    /** Un mes: una consulta a la particion, luego todo en memoria. */
     private Calculo calcularMes(YearMonth mes, Set<String> filtro, TopologiaEnMemoria topologia) {
         Map<String, List<ExtremosMedidor>> porTransformador = lecturas.extremosDelMes(mes).stream()
                 .filter(e -> filtro.isEmpty() || filtro.contains(e.transformerId()))
@@ -189,7 +165,7 @@ public class ServicioBalance {
         for (Map.Entry<String, List<ExtremosMedidor>> entrada : porTransformador.entrySet()) {
             Optional<ExtremosMedidor> macro = entrada.getValue().stream().filter(ExtremosMedidor::esMacro).findFirst();
             if (macro.isEmpty()) {
-                sinDatos++;   // sin macromedidor no hay energia inyectada que comparar
+                sinDatos++;
                 continue;
             }
             List<Collection<Double>> medidores = entrada.getValue().stream().filter(e -> !e.esMacro())
@@ -198,7 +174,6 @@ public class ServicioBalance {
                     macro.get().comoLecturas(), medidores));
         }
 
-        // Consolidar por circuito (la "dependencia separable" que en el distribuido hace el maestro).
         Map<String, List<ResultadoBalance>> porCircuito = new TreeMap<>();
         for (ResultadoBalance r : transformadores) {
             topologia.circuitoDelTransformador(r.transformerId())
@@ -210,12 +185,6 @@ public class ServicioBalance {
         return new Calculo(transformadores, circuitos, sinDatos);
     }
 
-    /**
-     * D-13: rachas de al menos 3 meses CONSECUTIVOS en ALTO_RIESGO. Unica implementacion de la
-     * regla (D-05, "misma logica en las dos arquitecturas"): delega en
-     * {@link RepositorioBalance#detectarRachas}, la misma que usa el distribuido
-     * ({@code MaestroAnalitica}); antes cada arquitectura tenia su propia copia.
-     */
     static List<Hallazgo> hallazgosDe(TipoHallazgo tipo, Map<String, Map<Integer, Double>> perdidaPorEntidadYMes) {
         List<Hallazgo> hallazgos = new ArrayList<>();
         perdidaPorEntidadYMes.forEach((entidad, perdidaPorMes) -> {

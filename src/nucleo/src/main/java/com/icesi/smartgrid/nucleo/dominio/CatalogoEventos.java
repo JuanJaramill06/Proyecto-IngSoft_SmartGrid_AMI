@@ -3,11 +3,6 @@ package com.icesi.smartgrid.nucleo.dominio;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
-/**
- * Catalogo de codigos de evento (docs/specs/01-contrato-datagrama.md). Es administrable
- * (RF-33, 08-aplicacion): no es un enum fijo, sino un conjunto de codigos activos y un
- * subconjunto de ellos marcado como critico, que el administrador puede cambiar en caliente.
- */
 public final class CatalogoEventos {
 
     public static final String NORMAL = "NORMAL";
@@ -34,7 +29,6 @@ public final class CatalogoEventos {
         return new CatalogoEventos(EVENTOS_POR_DEFECTO, CRITICOS_POR_DEFECTO);
     }
 
-    /** RF-33: catalogo administrado (codigos activos y cuales de ellos son criticos). */
     public static CatalogoEventos de(Set<String> eventosActivos, Set<String> criticos) {
         if (eventosActivos == null || criticos == null) {
             throw new IllegalArgumentException("eventosActivos y criticos son obligatorios");

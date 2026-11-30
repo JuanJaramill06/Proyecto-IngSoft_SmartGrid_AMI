@@ -17,10 +17,6 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.Map;
 
-/**
- * CUC "Visualizar zonas asignadas", "Consultar detalle circuito" y "Visualizar estado de la
- * red" (spec 08 P1, RF-32/RF-35b/RF-35c), lado distribuido. Misma API que el monolito (RF-13).
- */
 @RestController
 public class PanelController {
 

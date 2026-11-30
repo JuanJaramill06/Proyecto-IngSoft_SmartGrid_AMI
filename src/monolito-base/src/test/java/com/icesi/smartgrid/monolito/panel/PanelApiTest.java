@@ -20,11 +20,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * CUC "Visualizar zonas asignadas", "Consultar detalle circuito" y "Visualizar estado de la
- * red" (spec 08 P1, RF-32/RF-35b/RF-35c): un operador solo ve lo de su zona (AC-08-5).
- * Usa la topologia fija de {@link BaseDatosEmbebida}: MT-01/Comuna 2/T-101 y MT-02/Comuna 22/T-201.
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 class PanelApiTest {
@@ -66,9 +61,6 @@ class PanelApiTest {
         String operador = token("operador-panel-zonas", "clave-segura", "OPERADOR");
         asignar(admin, "operador-panel-zonas", "MT-01");
 
-        // El estado puede no ser NORMAL si otra prueba ya genero una alarma sobre T-101/MT-01
-        // (BaseDatosEmbebida es compartida por todo el modulo); lo que importa aqui es que
-        // "zonas asignadas" solo trae el circuito que se le asigno a este operador.
         mvc.perform(con(get("/api/zonas/asignadas"), operador))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].circuito_id").value("MT-01"))

@@ -12,17 +12,6 @@ import com.zeroc.Ice.Util;
 import java.time.Instant;
 import java.util.Map;
 
-/**
- * Primer salto del distribuido (D-26): el dispositivo llama a {@code receptor-datagramas} por
- * ICE, localizado por IceGrid (Broker) solo por identidad. Mismas reglas que {@link ClienteEnvio}
- * (RF-18/RF-19d): 202 confirma, 400/401 es rechazo definitivo y no se reintenta, 503 (saturado)
- * o una falla de red se reintentan con backoff exponencial.
- *
- * <p>Destino: {@code ice:<locator>}, por ejemplo
- * {@code "ice:SmartGridIceGrid/Locator:tcp -h 127.0.0.1 -p 14061"}. Sin cache de conexion, cada
- * envio vuelve a elegir entre los endpoints del replica-group: se reparte entre receptor-1 y
- * receptor-2 como lo haria un parque de medidores real.</p>
- */
 public class EmisorIce implements Emisor, AutoCloseable {
 
     public static final String PREFIJO = "ice:";
@@ -44,7 +33,6 @@ public class EmisorIce implements Emisor, AutoCloseable {
                 claveCuadrillas);
     }
 
-    /** Para pruebas: {@code proxy} directo (sin IceGrid), p. ej. {@code "receptor:tcp -h 127.0.0.1 -p 4100"}. */
     static EmisorIce directo(String proxy, int maxReintentos, long backoffBaseMs, Map<TipoDispositivo, String> claves) {
         return new EmisorIce(null, proxy, new RedInestable(0, 0, 1), maxReintentos, backoffBaseMs, claves, null);
     }
@@ -63,7 +51,6 @@ public class EmisorIce implements Emisor, AutoCloseable {
         if (locator != null) {
             datos.properties.setProperty("Ice.Default.Locator", locator);
         }
-        // Envios concurrentes del Despachador: hilos de cliente suficientes para las respuestas.
         datos.properties.setProperty("Ice.ThreadPool.Client.SizeMax", "16");
         this.ice = Util.initialize(datos);
         this.receptor = ServicioIngestaPrx.uncheckedCast(ice.stringToProxy(proxy)

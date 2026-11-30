@@ -24,10 +24,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * {@link ServicioCargaHistoricos}: validacion fila por fila (RF-09b), el candado de una sola
- * carga a la vez (igual que el balance) y que un archivo que no existe deja la carga FALLIDA.
- */
 class ServicioCargaHistoricosTest {
 
     @TempDir

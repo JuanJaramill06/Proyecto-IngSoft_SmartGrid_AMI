@@ -22,10 +22,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Consumidor sin red (13 §6 lado destino, §8 Producer-Consumer) contra PostgreSQL embebido con el
- * esquema real: escritura por lotes, estado, inbox sin duplicados y dead-letter.
- */
 class ConsumidorNucleoTest {
 
     private static EmbeddedPostgres servidor;
@@ -76,8 +72,6 @@ class ConsumidorNucleoTest {
         }
     }
 
-    // ------------------------------------------------------------------ Producer-Consumer
-
     @Test
     void lasLecturasProducidasSeGuardanPorLotesConSuEstado() throws Exception {
         Instant t0 = Instant.parse("2025-03-15T10:00:00Z");
@@ -100,7 +94,7 @@ class ConsumidorNucleoTest {
         try (BuferLecturas bufer = new BuferLecturas(persistencia, (l, m) -> { }, 100, 1)) {
             bufer.producir(lectura("SM-0001", "T-101", t, "VOLTAGE_SAG"));
             bufer.producir(lectura("SM-0002", "T-101", t, "NORMAL"));
-            bufer.producir(lectura("SM-0002", "T-101", t, "NORMAL"));   // repetida
+            bufer.producir(lectura("SM-0002", "T-101", t, "NORMAL"));
             esperar(() -> bufer.guardadas() == 3);
         }
 
@@ -115,7 +109,6 @@ class ConsumidorNucleoTest {
         List<String> dlq = new CopyOnWriteArrayList<>();
         Instant t = Instant.parse("2025-05-01T00:00:00Z");
         try (BuferLecturas bufer = new BuferLecturas(persistencia, (l, motivo) -> dlq.add(l.datagrama.meterId), 100, 1)) {
-            // T-999 no existe: el evento viola la llave foranea y hace fallar su lote.
             bufer.producir(lectura("SM-0001", "T-101", t, "NORMAL"));
             bufer.producir(lectura("SM-0099", "T-999", t, "VOLTAGE_SAG"));
             bufer.producir(lectura("SM-0002", "T-101", t, "NORMAL"));
@@ -128,13 +121,11 @@ class ConsumidorNucleoTest {
 
     @Test
     void laDeadLetterRealQuedaEnLaTablaNoEnUnTopicoSinSuscriptor() throws Exception {
-        // RF-30b: antes se publicaba en topic.lecturas.dlq (IceStorm descarta lo publicado en
-        // un tema sin suscriptor); ahora queda en lectura_descartada, sin depender de nadie.
         var repositorio = new com.icesi.smartgrid.nucleo.persistencia.RepositorioLecturaDescartada(sql);
         DeadLetterPostgres deadLetter = new DeadLetterPostgres(repositorio);
         Instant t = Instant.parse("2025-05-02T00:00:00Z");
         try (BuferLecturas bufer = new BuferLecturas(persistencia, deadLetter, 100, 1)) {
-            bufer.producir(lectura("SM-0099", "T-999", t, "VOLTAGE_SAG"));   // T-999 no existe
+            bufer.producir(lectura("SM-0099", "T-999", t, "VOLTAGE_SAG"));
             esperar(() -> bufer.enviadasADeadLetter() == 1);
         }
 
@@ -144,15 +135,12 @@ class ConsumidorNucleoTest {
 
     @Test
     void cerrarConAlgoEnColaLoEscribeEnVezDePerderlo() throws Exception {
-        // Produce sin esperar a que los escritores alcancen a vaciar la cola: close() debe
-        // drenar lo que quede y escribirlo, no simplemente dejarlo ahi (antes se perdia).
         Instant t = Instant.parse("2025-07-01T00:00:00Z");
         try (BuferLecturas bufer = new BuferLecturas(persistencia, (l, m) -> { }, 2000, 1)) {
             for (int i = 0; i < 1500; i++) {
                 bufer.producir(lectura(String.format("SM-%04d", i % 60 + 1), "T-101", t.plusSeconds(30L * (i / 60)),
                         "NORMAL"));
             }
-            // Sin esperar: close() (al salir del try-with-resources) debe encargarse del resto.
         }
 
         assertEquals(1500, contar("SELECT count(*) FROM lectura"), "nada se perdio al cerrar con la cola ocupada");
@@ -174,7 +162,6 @@ class ConsumidorNucleoTest {
     void conLaColaLlenaElProductorEsperaYLosEscritoresNoGastanCpuEnReposo() throws Exception {
         try (BuferLecturas bufer = new BuferLecturas(persistencia, (l, m) -> { }, 5, 1)) {
             Thread.sleep(300);
-            // AC-13-8: en reposo los escritores estan bloqueados esperando (sin espera activa).
             boolean dormidos = Thread.getAllStackTraces().keySet().stream()
                     .filter(h -> h.getName().startsWith("escritor-lotes"))
                     .allMatch(h -> h.getState() == Thread.State.TIMED_WAITING || h.getState() == Thread.State.WAITING);
@@ -189,8 +176,6 @@ class ConsumidorNucleoTest {
         }
         assertEquals(300, contar("SELECT count(*) FROM lectura"));
     }
-
-    // ------------------------------------------------------------------ control-idempotencia
 
     @Test
     void unCriticoNuevoGeneraLecturaEventoEstadoYAlarma() {
@@ -207,7 +192,6 @@ class ConsumidorNucleoTest {
 
     @Test
     void elReenvioDelEmisorNoDuplicaLaAlarma() {
-        // AC-13-6: At-Least-Once del emisor + inbox = Exactly-Once en efecto.
         ControlIdempotencia control = new ControlIdempotencia(persistencia);
         LecturaValidada critico = lectura("SM-0002", "T-101", Instant.parse("2025-03-15T11:00:00Z"), "TAMPER_ALARM");
 
@@ -228,7 +212,6 @@ class ConsumidorNucleoTest {
 
         assertThrowsAlgo(() -> control.recibir(conTrafoInexistente));
 
-        // La transaccion se revirtio entera: el emisor lo reenviara y no se perdera como "ya visto".
         assertEquals(0, contar("SELECT count(*) FROM inbox_critico"));
         assertEquals(0, contar("SELECT count(*) FROM lectura"));
     }

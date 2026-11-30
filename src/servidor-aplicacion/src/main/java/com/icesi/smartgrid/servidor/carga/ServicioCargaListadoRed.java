@@ -11,18 +11,11 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.List;
 
-/**
- * CUC "Cargar listado red" (RF-09, AC-03-5): corre {@code db/cargas/listado_red.sql} con
- * {@code psql} (el mismo script ya probado que usa el COPY de Postgres, spec 03) y despues
- * recarga la topologia en memoria ({@link ContextoRed#recargar()}, RF-33) para que el balance
- * y los demas endpoints vean el listado nuevo sin reiniciar el servicio.
- */
 @Service
 public class ServicioCargaListadoRed {
 
     private static final Logger LOG = LoggerFactory.getLogger(ServicioCargaListadoRed.class);
 
-    /** Mismo resultado para los dos lados (RF-13): exito/contadores, o el error de psql. */
     public record Resultado(boolean exito, int circuitos, int transformadores, int medidores, String error) {
     }
 
@@ -50,7 +43,6 @@ public class ServicioCargaListadoRed {
         this.directorioSql = directorioSql;
     }
 
-    /** Una sola carga a la vez: evita dos {@code psql} pisandose el listado. */
     public synchronized Resultado ejecutar() {
         try {
             correrPsql(directorioSql + "/listado_red.sql");

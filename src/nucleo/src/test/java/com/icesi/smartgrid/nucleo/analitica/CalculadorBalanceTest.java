@@ -42,13 +42,11 @@ class CalculadorBalanceTest {
         assertEquals(1000.0, calculador.energiaInyectada(List.of(10_000.0, 11_000.0)), 1e-9);
     }
 
-    // --- energiaConsumida ---
-
     @Test
     void energiaConsumidaSumaLaEnergiaDeCadaMedidor() {
         double total = calculador.energiaConsumida(List.of(
-                List.of(5_000.0, 5_500.0),   // 500.0
-                List.of(3_000.0, 3_465.1)    // 465.1
+                List.of(5_000.0, 5_500.0),
+                List.of(3_000.0, 3_465.1)
         ));
         assertEquals(965.1, total, 1e-9);
     }
@@ -58,9 +56,6 @@ class CalculadorBalanceTest {
         assertEquals(0.0, calculador.energiaConsumida(List.of()), 1e-9);
     }
 
-    // --- balance ---
-
-    /** AC-02-2: con el caso T-101/enero el balance da perdida 3,49 % (+-0,05). */
     @Test
     void balanceT101EneroDaPerdida349Porciento() {
         ResultadoBalance resultado = calculador.balance("T-101", 1,
@@ -101,8 +96,6 @@ class CalculadorBalanceTest {
         assertEquals(ClaseRiesgo.NORMAL, resultado.clase());
     }
 
-    // --- consolidarCircuito ---
-
     @Test
     void consolidarCircuitoSumaSusTransformadores() {
         ResultadoBalance t101 = calculador.balance("T-101", 1,
@@ -133,8 +126,6 @@ class CalculadorBalanceTest {
     void consolidarCircuitoSinResultadosLanzaExcepcion() {
         assertThrows(IllegalArgumentException.class, () -> calculador.consolidarCircuito("C-01", 1, List.of()));
     }
-
-    // --- esCriticoContinuo (D-13) ---
 
     @Test
     void tresMesesConsecutivosEnAltoRiesgoEsCriticoContinuo() {

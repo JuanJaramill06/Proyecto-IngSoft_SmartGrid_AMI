@@ -33,12 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-/**
- * Asynchronous Queuing (13 §5) contra un IceStorm REAL: levanta {@code icebox} con el servicio
- * IceStorm (ZeroC Ice 3.7) en puertos libres, publica con {@link EntregaIceStorm} y comprueba que
- * un suscriptor (como sera el consumidor-datagramas) recibe. Si la maquina no tiene icebox, la
- * prueba se omite (en el laboratorio IceStorm corre en su contenedor).
- */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class EntregaIceStormTest {
 
@@ -118,13 +112,12 @@ class EntregaIceStormTest {
         }
     }
 
-    /** Suscribe un consumidor de prueba al topico y devuelve lo que le llegue. */
     private static BlockingQueue<LecturaValidada> suscribir(String topico) throws Exception {
         BlockingQueue<LecturaValidada> recibidas = new LinkedBlockingQueue<>();
         ObjectAdapter adapter = ice.createObjectAdapterWithEndpoints("Suscriptor-" + topico, "tcp -h 127.0.0.1 -p 0");
         ConsumidorLecturas consumidor = (lectura, actual) -> recibidas.add(lectura);
         ConsumidorLecturasPrx proxy = ConsumidorLecturasPrx.uncheckedCast(
-                adapter.addWithUUID(consumidor));   // "ordered" exige suscriptor twoway
+                adapter.addWithUUID(consumidor));
         adapter.activate();
         Map<String, String> qos = new HashMap<>();
         qos.put("reliability", "ordered");
@@ -146,7 +139,6 @@ class EntregaIceStormTest {
             entrega.publicarLectura(lectura(String.format("SM-%04d", i), "NORMAL"));
         }
 
-        // reliability=ordered: llegan todas y en el orden publicado.
         for (int i = 1; i <= 100; i++) {
             LecturaValidada llegada = recibidas.poll(10, TimeUnit.SECONDS);
             assertNotNull(llegada, "falto la lectura " + i);
@@ -155,19 +147,17 @@ class EntregaIceStormTest {
     }
 
     @Test
-    @Order(Integer.MAX_VALUE)   // apaga IceStorm: va de ultima
+    @Order(Integer.MAX_VALUE)
     void sinIceStormLaEntregaAvisaSaturadoParaResponder503() throws Exception {
         try (Communicator otro = Util.initialize()) {
-            // Un TopicManager que nadie atiende (puerto cerrado).
             TopicManagerPrx inexistente = TopicManagerPrx.uncheckedCast(
                     otro.stringToProxy("SmartGridStorm/TopicManager:tcp -h 127.0.0.1 -p " + puertoLibre()));
             assertThrows(com.zeroc.Ice.ConnectFailedException.class, () -> new EntregaIceStorm(inexistente));
         }
-        // IceStorm se cae despues de arrancar: publicar avisa Saturado.
         EntregaIceStorm entrega = new EntregaIceStorm(topicos);
         icebox.destroyForcibly().waitFor(10, TimeUnit.SECONDS);
         assertThrows(Entrega.Saturado.class, () -> {
-            for (int i = 0; i < 50; i++) {   // oneway: la falla aparece al reconectar
+            for (int i = 0; i < 50; i++) {
                 entrega.publicarLectura(lectura("SM-0001", "NORMAL"));
                 Thread.sleep(50);
             }

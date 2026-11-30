@@ -21,8 +21,6 @@ class InyectorCriticosTest {
 
     @Test
     void conSemillasConsecutivasElPrimerMensajeDeCadaDispositivoTambienPuedeSerCritico() {
-        // Como en una corrida corta: 720 dispositivos (semilla+1000+indice), un mensaje cada uno,
-        // 2 % de criticos. Antes salian 0 (primer nextDouble casi igual con semillas vecinas).
         int criticos = 0;
         for (int indice = 0; indice < 720; indice++) {
             InyectorCriticos inyector = new InyectorCriticos(0.02, 42 + 1000 + indice);

@@ -47,8 +47,6 @@ class RepositoriosTopologiaCatalogoTest {
         return Datagrama.deContrato(meterId, transformerId, AHORA, 120.0, 0.8, 4411.13, eventCode);
     }
 
-    // ------------------------------------------------------------------ topologia
-
     @Test
     void cargaLaTopologiaComoLaUsaElDominio() {
         cargarListadoPequeno();
@@ -79,12 +77,9 @@ class RepositoriosTopologiaCatalogoTest {
 
         assertEquals(List.of(), validador.validar(datagrama("SM-0001", "T-101", "NORMAL")));
         assertTrue(validador.esCritico(datagrama("SM-0001", "T-101", "LAST_GASP")));
-        // RF-01: trafo inexistente, y SM-0001 (real, pero de T-101) tampoco pertenece a T-999.
         assertEquals(2, validador.validar(datagrama("SM-0001", "T-999", "NORMAL")).size());
         assertEquals(1, validador.validar(datagrama("SM-9999", "T-101", "NORMAL")).size(), "RF-01: medidor inexistente");
     }
-
-    // ------------------------------------------------------------------ catalogo
 
     @Test
     void elCatalogoSembradoEsElPorDefectoDelDominio() {
@@ -96,7 +91,6 @@ class RepositoriosTopologiaCatalogoTest {
 
     @Test
     void unCodigoNuevoSeAceptaSinTocarCodigo() {
-        // E7 / RF-33: agregar un tipo de evento es configuracion, no un cambio de codigo.
         cargarListadoPequeno();
         catalogo.guardar(new EntradaCatalogo("POWER_RESTORE", "Retorno de energia", false, true));
 

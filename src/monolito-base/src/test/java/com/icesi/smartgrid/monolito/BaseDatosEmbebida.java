@@ -11,12 +11,6 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
 
-/**
- * PostgreSQL 16 embebido con el esquema real (db/init.sql) y una topologia pequena,
- * compartido por las pruebas de integracion del monolito. Se conecta a Spring con
- * {@link #registrar(DynamicPropertyRegistry)}: las mismas propiedades que en produccion
- * llegan por variables de entorno.
- */
 public final class BaseDatosEmbebida {
 
     private static EmbeddedPostgres servidor;
@@ -33,7 +27,6 @@ public final class BaseDatosEmbebida {
         propiedades.add("spring.datasource.password", () -> "postgres");
     }
 
-    /** Ejecuta SQL directo contra la base de pruebas (preparar o inspeccionar datos). */
     public static void ejecutar(String sql) {
         try (Connection c = servidor.getPostgresDatabase().getConnection(); Statement s = c.createStatement()) {
             s.execute(sql);
@@ -42,7 +35,6 @@ public final class BaseDatosEmbebida {
         }
     }
 
-    /** Primera columna de la primera fila como numero (conteos en las pruebas). */
     public static long contar(String sql) {
         try (Connection c = servidor.getPostgresDatabase().getConnection(); Statement s = c.createStatement();
              java.sql.ResultSet r = s.executeQuery(sql)) {
@@ -53,7 +45,6 @@ public final class BaseDatosEmbebida {
         }
     }
 
-    /** Primera columna de la primera fila como texto. */
     public static String texto(String sql) {
         try (Connection c = servidor.getPostgresDatabase().getConnection(); Statement s = c.createStatement();
              java.sql.ResultSet r = s.executeQuery(sql)) {
@@ -81,8 +72,6 @@ public final class BaseDatosEmbebida {
                 + "('T-201','Sector-MT-02-S01','MT-02',3.37,-76.53,'Comuna 22')");
         ejecutar("INSERT INTO medidor VALUES ('MACRO-T-101','T-101',TRUE), ('SM-0001','T-101',FALSE), "
                 + "('SM-0002','T-101',FALSE), ('MACRO-T-201','T-201',TRUE), ('SM-0009','T-201',FALSE), "
-                // Medidores extra que usan las pruebas de ingesta/alarmas (RF-01: deben existir
-                // y pertenecer a ESE transformador, ver Validador.medidorPerteneceATransformador).
                 + "('SM-0101','T-101',FALSE), ('SM-0201','T-101',FALSE), ('SM-0202','T-201',FALSE), "
                 + "('SM-0203','T-101',FALSE), ('SM-0301','T-101',FALSE), ('SM-0302','T-201',FALSE)");
     }

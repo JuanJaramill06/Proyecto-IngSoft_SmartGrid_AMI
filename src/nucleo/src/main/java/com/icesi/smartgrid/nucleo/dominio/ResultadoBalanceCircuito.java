@@ -1,10 +1,5 @@
 package com.icesi.smartgrid.nucleo.dominio;
 
-/**
- * Balance mensual consolidado por circuito (docs/specs/03-base-de-datos.md, tabla
- * {@code balance_circuito_mensual}): suma de los {@link ResultadoBalance} de los
- * transformadores de ese circuito en el mismo mes.
- */
 public record ResultadoBalanceCircuito(
         String circuitoId,
         int mes,

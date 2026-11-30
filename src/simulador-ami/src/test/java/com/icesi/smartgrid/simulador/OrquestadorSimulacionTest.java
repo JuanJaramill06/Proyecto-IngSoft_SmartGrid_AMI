@@ -17,7 +17,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OrquestadorSimulacionTest {
 
-    /** Emisor en memoria: siempre "acepta", sin red ni temporizacion real. */
     private static class EmisorFalso implements Emisor {
         final CopyOnWriteArrayList<Datagrama> datagramasRecibidos = new CopyOnWriteArrayList<>();
         final CopyOnWriteArrayList<Datagrama> eventosRecibidos = new CopyOnWriteArrayList<>();
@@ -55,7 +54,6 @@ class OrquestadorSimulacionTest {
             reporte = new OrquestadorSimulacion(dispositivos, params, emisor, escritor).ejecutar();
         }
 
-        // AC-05-0: los tres tipos de dispositivo llegaron al destino.
         assertTrue(emisor.datagramasRecibidos.stream().anyMatch(d -> d.meterId().startsWith("SM-")));
         assertTrue(emisor.datagramasRecibidos.stream().anyMatch(d -> d.meterId().startsWith("MACRO-T-")));
         assertTrue(emisor.eventosRecibidos.stream().anyMatch(d -> d.meterId().startsWith("TERM-")));
@@ -90,8 +88,6 @@ class OrquestadorSimulacionTest {
         List<Double> lecturasA = ejecutarYCapturarLecturas(dir.resolve("a.csv"), params, "SM-0001");
         List<Double> lecturasB = ejecutarYCapturarLecturas(dir.resolve("b.csv"), params, "SM-0001");
 
-        // AC-05-2: la misma semilla produce la misma secuencia de datagramas por dispositivo,
-        // sin importar el orden real de llegada que decidio el pool de hilos.
         assertTrue(!lecturasA.isEmpty());
         assertEquals(lecturasA, lecturasB);
     }

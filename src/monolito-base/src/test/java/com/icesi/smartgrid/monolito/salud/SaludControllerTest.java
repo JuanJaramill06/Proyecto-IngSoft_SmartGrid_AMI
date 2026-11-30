@@ -39,8 +39,6 @@ class SaludControllerTest {
     @MockitoBean
     private ContextoRed contexto;
 
-    // ProxyProteccionApi (web, HandlerInterceptor) entra en el slice y pide estos dos beans;
-    // /salud no esta en sus reglas, asi que nunca se usan de verdad en estas pruebas.
     @MockitoBean
     private AlmacenSesiones sesiones;
 

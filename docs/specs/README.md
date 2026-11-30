@@ -21,7 +21,6 @@ Cada archivo es una especificación autocontenida. Se le entrega a la IA **una a
 | 11 | 11-trazabilidad.md | CUC ↔ componentes ↔ patrones ↔ AC ↔ rúbrica | P0 |
 | 12 | 12-informe-entregables.md | Informe, QAW, fichas, diagramas, README, demo | P0 |
 | 13 | 13-patrones-implementacion.md | Cómo se implementa cada patrón (participantes del curso → código) | P0 |
-| 14 | 14-reparto.md | Quién es dueño de qué (Juliana / Jaramillo) | P0 |
 | – | ../decisiones.md | Decisiones D-01… con motivo | P0 |
 
 ## Prioridades

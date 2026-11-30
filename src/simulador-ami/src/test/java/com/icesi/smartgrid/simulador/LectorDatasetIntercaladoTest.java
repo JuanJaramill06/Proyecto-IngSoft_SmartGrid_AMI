@@ -22,7 +22,6 @@ class LectorDatasetIntercaladoTest {
     private static final String ENCABEZADO =
             "meter_id,transformer_id,timestamp,voltaje_rms,potencia_activa_kw,energia_acumulada_kwh,codigo_evento";
 
-    /** Igual que telemetria_ami_piloto.csv: el año de cada dispositivo seguido, uno tras otro. */
     private static Path agrupadoPorDispositivo(Path dir, int dispositivos, int filasPorDispositivo) throws IOException {
         StringBuilder sb = new StringBuilder(ENCABEZADO).append('\n');
         for (int m = 1; m <= dispositivos; m++) {
@@ -51,7 +50,6 @@ class LectorDatasetIntercaladoTest {
         for (int i = 1; i < salida.size(); i++) {
             assertFalse(salida.get(i).timestamp().isBefore(salida.get(i - 1).timestamp()), "orden por hora");
         }
-        // Los primeros 50 son el primer instante de los 50 dispositivos, no 50 filas de SM-0001.
         Set<String> primeros = new HashSet<>();
         salida.subList(0, 50).forEach(d -> primeros.add(d.meterId()));
         assertEquals(50, primeros.size());

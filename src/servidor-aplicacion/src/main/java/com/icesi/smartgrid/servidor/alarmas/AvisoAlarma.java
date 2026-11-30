@@ -6,10 +6,6 @@ import com.icesi.smartgrid.nucleo.persistencia.RepositorioAlarmas.AlarmaRegistra
 
 import java.time.Instant;
 
-/**
- * Carga minima que se empuja por SSE (spec 13 §2, modelo <i>push</i> liviano): lo justo para
- * mostrar la alarma; el detalle se pide por la API ({@code GET /api/alarmas}).
- */
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record AvisoAlarma(long id, String circuitoId, String transformerId, String meterId,
                           String eventCode, Instant timestamp, Instant creadaEn) {

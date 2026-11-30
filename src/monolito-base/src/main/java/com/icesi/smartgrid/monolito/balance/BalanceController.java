@@ -15,17 +15,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * CUC "Estimar balance y perdidas mensuales" (spec 06/08):
- * <ul>
- *   <li>{@code POST /api/balance/ejecutar}: 202 y corre en segundo plano; cuerpo opcional
- *       {@code {"meses":[1],"transformadores":["T-101"]}} para el modo demo (RF-24b).
- *       409 si ya hay una ejecucion en curso.</li>
- *   <li>{@code GET /api/balance/ejecucion}: estado y medicion (tiempo, CPU, RAM) de la ultima.</li>
- *   <li>{@code GET /api/balance/resultados?clase=ALTO_RIESGO}: transformadores, circuitos y
- *       hallazgos (CUC "Consultar resultados").</li>
- * </ul>
- */
 @RestController
 public class BalanceController {
 

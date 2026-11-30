@@ -15,13 +15,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-/**
- * CUC "Asignar circuitos y zonas" y "Consultar asignacion de zona" (spec 08 P1). La zona se
- * toma siempre del circuito en {@code RepositorioUsuarios.asignarCircuito}, nunca de lo que
- * mande el cliente: ningun endpoint inyecta un dato de red que no venga ya de la base. "Mia"
- * se toma de la sesion que deja {@link ProxyProteccionApi} (RF-31), no de un parametro: asi
- * un operador no puede pedir la zona de otro.
- */
 @RestController
 public class AsignacionesController {
 

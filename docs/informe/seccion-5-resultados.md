@@ -151,8 +151,8 @@ coinciden con los reportes de las cuadrillas (`eventos_cuadrillas.csv`).
 1. **En tiempo real, la arquitectura distribuida cumple los drivers donde el monolito falla.**
    Con carga normal (E1, 250 dg/s) las dos cumplen. Ante ráfagas, el monolito colapsa: sostiene
    **~30 dg/s** (frente a 1.000-2.500 pedidos), su p99 pasa de **38 s** y pierde el **0,7 %** de los
-   datagramas. El distribuido sostiene **841-1.145 dg/s (≈30-40× más)** con **0 % de pérdida** y p99
-   de ~1,2-1,4 s. La causa es estructural: el monolito valida, persiste y actualiza el estado
+   datagramas; incluso sostenido a 100 dg/s durante 10 min se queda en 70 dg/s y falla envíos. El
+   distribuido sostiene **841-1.145 dg/s (≈30-40× más)** con **0 % de pérdida** y p99 de ~1,2-1,4 s. La causa es estructural: el monolito valida, persiste y actualiza el estado
    **dentro de la misma petición** (sin cola), así que cada petición lenta bloquea a las demás; en
    el distribuido el receptor confirma tras validar (Thread Pool acotado + AMD) y la persistencia
    ocurre asíncronamente (IceStorm + Producer-Consumer en lotes).

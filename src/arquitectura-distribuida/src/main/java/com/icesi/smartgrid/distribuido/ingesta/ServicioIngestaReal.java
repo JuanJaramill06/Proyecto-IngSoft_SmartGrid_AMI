@@ -17,18 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
-/**
- * Proxy (Sesion 26), participante {@code Original} (13 §1) de {@link Ingesta}: el servicio de ingesta del
- * receptor-datagramas sin ningun control de acceso (eso lo hace {@link ProxyProteccionIngesta}).
- *
- * <p>Lo mismo que el monolito ANTES de la base de datos: Extraer campos + Validador de nucleo +
- * Combinar datos de red. Despues, en vez de escribir en PostgreSQL, entrega a la mensajeria y
- * responde 202 sin esperar la persistencia (RF-25). Que el datagrama sea nuevo o repetido lo
- * decide el consumidor (RF-27); aqui {@code nuevo} significa "aceptado para procesar".</p>
- */
 public class ServicioIngestaReal implements Ingesta {
 
-    /** Topologia y catalogo vigentes (se recargan sin reiniciar, RF-33). */
     public record Red(TopologiaEnMemoria topologia, Validador validador) {
     }
 
@@ -68,10 +58,9 @@ public class ServicioIngestaReal implements Ingesta {
             motivos.addAll(vigente.validador().validar(dominio));
         }
         if (!motivos.isEmpty()) {
-            return new Respuesta(400, false, false, motivos.toArray(String[]::new));   // RF-01: no se entrega nada
+            return new Respuesta(400, false, false, motivos.toArray(String[]::new));
         }
 
-        // RF-01b: circuito y zona desde la topologia en memoria.
         String circuito = vigente.topologia().circuitoDelTransformador(dominio.transformerId()).orElse("");
         String zona = vigente.topologia().zonaDelTransformador(dominio.transformerId()).orElse("");
         LecturaValidada lectura = new LecturaValidada(normalizado(entrada, dominio), circuito, zona, origen, descripcion);
@@ -89,7 +78,6 @@ public class ServicioIngestaReal implements Ingesta {
         return new Respuesta(202, true, critico, new String[0]);
     }
 
-    /** CUC "Extraer campos": struct ICE -> Datagrama de nucleo (mismas reglas que el monolito). */
     private static com.icesi.smartgrid.nucleo.dominio.Datagrama aDominio(Datagrama d, List<String> motivos) {
         int previos = motivos.size();
         if (vacio(d.meterId)) {
@@ -112,13 +100,11 @@ public class ServicioIngestaReal implements Ingesta {
                 d.voltageRms, d.activePower, d.cumulativeKwh, d.eventCode.trim());
     }
 
-    /** Lo que sigue al consumidor: mismos valores, timestamp ya en ISO-8601 UTC. */
     private static Datagrama normalizado(Datagrama original, com.icesi.smartgrid.nucleo.dominio.Datagrama d) {
         return new Datagrama(d.meterId(), d.transformerId(), d.timestamp().toString(), original.voltageRms,
                 original.activePower, original.cumulativeKwh, d.eventCode());
     }
 
-    /** Igual que la ingesta del monolito: con zona, o sin zona (y con espacio) = UTC. */
     static Instant leerInstante(String texto, List<String> motivos) {
         String limpio = texto.trim().replace(' ', 'T');
         try {

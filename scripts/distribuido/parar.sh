@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Detiene el distribuido. Por defecto CONSERVA los datos (volumenes de PostgreSQL e IceGrid).
-#
-#   bash scripts/distribuido/parar.sh                 # detener, conservando la base
-#   bash scripts/distribuido/parar.sh --borrar-datos  # detener y borrar todo (pide confirmacion)
 source "$(dirname "$0")/../comun.sh"
 
 DESPLIEGUE="$RAIZ/despliegue/distribuido"

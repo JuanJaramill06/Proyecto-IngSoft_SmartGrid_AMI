@@ -27,12 +27,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * CUC "Consultar alarmas", "Atender alarma" y "Notificar la alarma" (D-30) en el lado
- * distribuido, ya detras de {@code ProxyProteccionApi}: aqui no hay {@code POST
- * /api/datagramas} (el primer salto es ICE, D-26), asi que las alarmas se insertan directo
- * con {@link RepositorioAlarmas}, igual que las persistiria {@code consumidor-datagramas}.
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 class AlarmasApiTest {

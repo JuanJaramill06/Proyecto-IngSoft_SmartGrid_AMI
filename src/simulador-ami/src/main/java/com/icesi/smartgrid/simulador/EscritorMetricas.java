@@ -6,11 +6,6 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/**
- * RF-18/AC-05-3: {@code metricas/envios-<run>.csv} con una fila por cada intento de envio
- * terminal (aceptado o no), incluidos los rechazados. Varios hilos (uno por dispositivo,
- * commit 4) llaman {@link #registrar} a la vez, asi que la escritura esta sincronizada.
- */
 public class EscritorMetricas implements AutoCloseable {
 
     private static final String ENCABEZADO = "t_envio,meter_id,codigo_respuesta,latencia_ms,reintentos,exito";

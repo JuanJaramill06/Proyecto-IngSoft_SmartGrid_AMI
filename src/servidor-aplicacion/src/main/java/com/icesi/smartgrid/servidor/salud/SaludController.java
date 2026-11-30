@@ -9,10 +9,6 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * RNF-03: {@code /salud} responde 200 solo si la base responde y la topologia esta en
- * memoria; si no, 503 con el motivo (lo usa el healthcheck de Compose, RF-39).
- */
 @RestController
 public class SaludController {
 

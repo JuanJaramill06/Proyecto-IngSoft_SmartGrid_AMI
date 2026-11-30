@@ -22,10 +22,6 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * AC-04-1 y RF-11 con un servidor HTTP real: un operador conectado por SSE ve la alarma de su
- * zona en cuanto la ingesta la guarda, y no ve la de otra zona.
- */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class NotificacionSseTest {
 
@@ -60,7 +56,6 @@ class NotificacionSseTest {
                 HttpResponse.BodyHandlers.discarding()).statusCode();
     }
 
-    /** Inserta un OPERADOR y devuelve su token (ProxyProteccionApi exige sesion en /api/alarmas, RF-31). */
     private String tokenOperador() throws Exception {
         BaseDatosEmbebida.ejecutar("INSERT INTO usuario (nombre, hash_clave, rol) VALUES ('op-sse', '"
                 + new BCryptPasswordEncoder().encode("clave-segura") + "', 'OPERADOR')");
@@ -83,8 +78,8 @@ class NotificacionSseTest {
         esperarHasta(() -> sujeto.cantidadObservadores() > antes);
 
         long inicio = System.nanoTime();
-        assertEquals(202, enviarCritico("SM-0301", "T-101", "2025-11-01T10:00:00Z"));   // MT-01: no le llega
-        assertEquals(202, enviarCritico("SM-0302", "T-201", "2025-11-01T10:00:00Z"));   // MT-02: si
+        assertEquals(202, enviarCritico("SM-0301", "T-101", "2025-11-01T10:00:00Z"));
+        assertEquals(202, enviarCritico("SM-0302", "T-201", "2025-11-01T10:00:00Z"));
 
         String datos = CompletableFuture.supplyAsync(() -> {
             try {

@@ -24,27 +24,12 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
 
-/**
- * Servant ICE de {@code maestro-analitica} (13 §4/§9, RF-28/RF-29): el {@code Server} del patron
- * Broker; {@link ServicioAnalitica} (generado del Slice) es su Server-Side Proxy. Workers
- * externos (otros procesos, localizados hacia aca por IceGrid) piden tarea y confirman
- * parciales por invocacion ICE; {@code servidor-aplicacion} dispara la corrida y consulta su
- * estado por el mismo proxy.
- *
- * <p>Por cada mes crea una {@link ColaTrabajosEnMemoria} (el componente {@code cola-trabajos-balance}
- * del Deployment.pdf) y espera a que se vacie reasignando lo vencido (RF-29), exactamente como
- * {@code MaestroAnalitica.ejecutarConCola} pero sin lanzar hilos locales: el trabajo lo hacen los
- * worker-balance externos que llaman {@link #obtenerTarea}/{@link #confirmarParcial}.</p>
- */
 public final class ServicioAnaliticaIce implements ServicioAnalitica {
 
     private static final System.Logger LOG = System.getLogger(ServicioAnaliticaIce.class.getName());
 
     public static final String IDENTIDAD = "maestro-analitica";
 
-    // La clave es "transformerId|mes": si una tarea se reasigna por lentitud (no por caida
-    // real, RF-29) y el worker original termina igual, su resultado tardio reemplaza al del
-    // worker que la reproceso en vez de sumarse (evita contar el transformador dos veces).
     private record MesEnCurso(ColaTrabajos cola, Map<String, ResultadoBalance> parciales) {
     }
 
@@ -144,9 +129,6 @@ public final class ServicioAnaliticaIce implements ServicioAnalitica {
         if (mes == null) {
             return;
         }
-        // El resultado se agrega ANTES de confirmar: confirmar es lo que puede dejar
-        // quedanTareas() en false y despertar al hilo que arma resultadosPorMes, asi que el
-        // parcial debe estar ya en la lista antes de ese instante (si no, se arma sin el).
         ResultadoBalance balanceado = ConversionAnalitica.deIce(resultado);
         mes.parciales().put(balanceado.transformerId() + "|" + balanceado.mes(), balanceado);
         mes.cola().confirmarTarea(resultado.entregaId);
@@ -167,8 +149,6 @@ public final class ServicioAnaliticaIce implements ServicioAnalitica {
                     extremos = extremos.stream().filter(e -> filtroTransformadores.contains(e.transformerId())).toList();
                 }
                 List<Tarea> tareas = MaestroAnalitica.crearTareas(mes, extremos);
-                // Un transformador presente en extremos pero sin tarea no tenia macromedidor ese
-                // mes (crearTareas lo omite): antes se perdia sin avisar, ahora se cuenta.
                 long transformadoresConDatos = extremos.stream().map(ExtremosMedidor::transformerId).distinct().count();
                 sinDatos += (int) transformadoresConDatos - tareas.size();
                 ColaTrabajos cola = new ColaTrabajosEnMemoria(tareas, plazoReasignacionMs);

@@ -11,14 +11,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * AC-05-1: la tasa real queda dentro de +-5 % de la pedida aunque el servidor tarde en
- * responder. Antes del {@link Despachador}, la latencia se sumaba al intervalo de cada
- * dispositivo (-7 % a 24 msg/s y -46 % a 2.500 dg/s contra un servidor instantaneo).
- */
 class TasaSostenidaTest {
 
-    /** Emisor que tarda {@code latenciaMs} en "responder", como un servidor real. */
     private static final class EmisorLento implements Emisor {
         private final long latenciaMs;
         final AtomicInteger simultaneosMaximo = new AtomicInteger();
@@ -62,8 +56,6 @@ class TasaSostenidaTest {
 
     @Test
     void laLatenciaDelServidorNoBajaLaTasaOfrecida(@TempDir Path dir) {
-        // 11 dispositivos, 1.000 msg/s (~91 por dispositivo) y 20 ms por respuesta: con envio
-        // sincrono cada dispositivo no pasaria de 50 msg/s.
         EmisorLento lento = new EmisorLento(20);
 
         ReporteCorrida reporte = correr(dir, 1000, 2, 10, 1, lento);

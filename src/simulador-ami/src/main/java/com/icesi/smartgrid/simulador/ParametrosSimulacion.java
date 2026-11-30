@@ -3,10 +3,6 @@ package com.icesi.smartgrid.simulador;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Parametros de una corrida del simulador (docs/specs/05-simulador.md). Se leen de los
- * argumentos de linea de comandos con el formato {@code --nombre valor} (RF-19c).
- */
 public record ParametrosSimulacion(
         Modo modo,
         double tasaMsgPorSegundo,
@@ -25,7 +21,6 @@ public record ParametrosSimulacion(
 
     public enum Modo { CONTINUO, RAFAGA }
 
-    /** Envios HTTP simultaneos por defecto (pool del {@link Despachador}). */
     public static final int CONCURRENCIA_POR_DEFECTO = 256;
 
     public ParametrosSimulacion {
@@ -52,7 +47,6 @@ public record ParametrosSimulacion(
         }
     }
 
-    /** Igual que el canonico, con la concurrencia por defecto. */
     public ParametrosSimulacion(Modo modo, double tasaMsgPorSegundo, int duracionSegundos, double pctCriticos,
                                 int numMedidores, int numMacros, int numTerminales, String destino, long semilla,
                                 String rutaDatasetCsv, double pctRedInestable, String idCorrida) {
@@ -60,7 +54,6 @@ public record ParametrosSimulacion(
                 destino, semilla, rutaDatasetCsv, pctRedInestable, idCorrida, CONCURRENCIA_POR_DEFECTO);
     }
 
-    /** RF-15: el modo rafaga fija la tasa del QAW-1 (2.500 dg/s), solo varia la duracion. */
     private static final double TASA_RAFAGA_QAW1 = 2500.0;
 
     public static ParametrosSimulacion deArgumentos(String[] args) {

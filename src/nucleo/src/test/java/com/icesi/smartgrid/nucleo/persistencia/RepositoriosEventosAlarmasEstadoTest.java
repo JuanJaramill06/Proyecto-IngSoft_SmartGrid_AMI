@@ -33,7 +33,6 @@ class RepositoriosEventosAlarmasEstadoTest {
     private RepositorioAlarmas alarmas;
     private RepositorioEstadoRed estados;
 
-    /** Topologia minima: MT-01 (T-101, T-102) y MT-02 (T-201). */
     @BeforeEach
     void baseConTopologia() {
         sql = new EjecutorSql(BaseDatosPrueba.nueva());
@@ -82,8 +81,8 @@ class RepositoriosEventosAlarmasEstadoTest {
         void deTransformadorDevuelveElRangoEnOrdenConSuOrigen() {
             eventos.registrar(Evento.deCuadrilla("SM-0002", "T-101", T0.plusSeconds(60), "LAST_GASP", "fusible"));
             eventos.registrar(Evento.deTelemetria("SM-0001", "T-101", T0, "TAMPER_ALARM"));
-            eventos.registrar(Evento.deTelemetria("SM-0003", "T-102", T0, "TAMPER_ALARM"));        // otro trafo
-            eventos.registrar(Evento.deTelemetria("SM-0001", "T-101", T0.plusSeconds(3600), "VOLTAGE_SAG")); // fuera
+            eventos.registrar(Evento.deTelemetria("SM-0003", "T-102", T0, "TAMPER_ALARM"));
+            eventos.registrar(Evento.deTelemetria("SM-0001", "T-101", T0.plusSeconds(3600), "VOLTAGE_SAG"));
 
             List<Evento> enRango = eventos.deTransformador("T-101", T0, T0.plusSeconds(3600));
 
@@ -193,7 +192,7 @@ class RepositoriosEventosAlarmasEstadoTest {
             estados.actualizar(TipoEntidad.CIRCUITO, "MT-01", Estado.ALERTA, T0);
             estados.actualizar(TipoEntidad.TRANSFORMADOR, "T-101", Estado.CRITICO, T0);
             estados.actualizar(TipoEntidad.TRANSFORMADOR, "T-102", Estado.NORMAL, T0);
-            estados.actualizar(TipoEntidad.TRANSFORMADOR, "T-201", Estado.CRITICO, T0);   // otra zona
+            estados.actualizar(TipoEntidad.TRANSFORMADOR, "T-201", Estado.CRITICO, T0);
             estados.actualizar(TipoEntidad.MEDIDOR, "SM-0001", Estado.CRITICO, T0);
 
             assertEquals(List.of("CIRCUITO MT-01 ALERTA", "TRANSFORMADOR T-101 CRITICO", "TRANSFORMADOR T-102 NORMAL"),
@@ -207,7 +206,6 @@ class RepositoriosEventosAlarmasEstadoTest {
     @Nested
     class FlujoSincronoDelMonolito {
 
-        // Se crea en cada prueba: el @BeforeEach de la clase externa corre despues de construir esta.
         private RepositorioLecturas lecturas() {
             return new RepositorioLecturas(sql);
         }
@@ -235,7 +233,7 @@ class RepositoriosEventosAlarmasEstadoTest {
             assertThrows(ErrorPersistencia.class, () -> sql.enTransaccion(() -> {
                 lecturas().insertar(critico);
                 eventos.registrar(Evento.deTelemetria("SM-0001", "T-101", T0, "LAST_GASP"));
-                alarmas.registrar(Alarma.nueva("SM-0001", "T-999", T0, "LAST_GASP")); // transformador inexistente
+                alarmas.registrar(Alarma.nueva("SM-0001", "T-999", T0, "LAST_GASP"));
             }));
 
             assertEquals(List.of(0, 0, 0), List.of(contar("lectura"), contar("evento"), contar("alarma")));

@@ -15,17 +15,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * CUC "Estimar balance y perdidas mensuales" en el distribuido (spec 06/08, RF-13: mismos
- * endpoints y mismo JSON que {@code BalanceController} del monolito):
- * <ul>
- *   <li>{@code POST /api/balance/ejecutar}: 202 y corre en segundo plano repartiendo con
- *       maestro-analitica/worker-balance; 409 si ya hay una ejecucion en curso.</li>
- *   <li>{@code GET /api/balance/ejecucion}: estado y medicion de la ultima.</li>
- *   <li>{@code GET /api/balance/resultados?clase=ALTO_RIESGO}: transformadores, circuitos y
- *       hallazgos (CUC "Consultar resultados", AC-06-3).</li>
- * </ul>
- */
 @RestController
 public class BalanceController {
 

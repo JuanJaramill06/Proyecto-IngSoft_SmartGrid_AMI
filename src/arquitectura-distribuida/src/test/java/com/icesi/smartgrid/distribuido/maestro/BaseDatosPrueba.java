@@ -12,12 +12,6 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/**
- * PostgreSQL 16 embebido para la prueba de integracion de este modulo (misma idea que
- * {@code nucleo}'s {@code BaseDatosPrueba}, duplicada aqui porque esa es package-private en
- * {@code com.icesi.smartgrid.nucleo.persistencia} y no se puede compartir entre modulos sin un
- * jar de pruebas que no hace falta todavia para una sola clase).
- */
 final class BaseDatosPrueba {
 
     private static final String PLANTILLA = "plantilla_smartgrid_distribuido";

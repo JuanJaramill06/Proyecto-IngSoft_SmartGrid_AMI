@@ -8,18 +8,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 
-/**
- * Usuarios, roles, permisos y asignacion de zonas (spec 03 §9; CUC "Iniciar sesion",
- * "Administrar roles, usuarios y permisos", "Asignar circuitos y zonas"; RF-31, RF-35e,
- * RF-28b y el bloqueo de cuenta de QAW-3, spec 13 §1).
- *
- * <p>Este repositorio nunca ve una clave: recibe y devuelve solo el hash BCrypt, que calcula
- * quien llama (el servidor de aplicacion). Asi {@code nucleo} no depende de librerias de
- * seguridad.</p>
- */
 public class RepositorioUsuarios {
 
-    /** QAW-3: al quinto intento fallido consecutivo se bloquea la cuenta. */
     public static final int MAXIMO_INTENTOS = 5;
 
     public record Usuario(long id, String nombre, String hashClave, String rol, boolean activo,
@@ -29,17 +19,14 @@ public class RepositorioUsuarios {
             return bloqueadoEn != null;
         }
 
-        /** Puede iniciar sesion si esta activo y no bloqueado (la clave la verifica quien llama). */
         public boolean puedeIngresar() {
             return activo && !bloqueado();
         }
     }
 
-    /** Resultado de un intento fallido: cuantos lleva y si con este quedo bloqueada. */
     public record IntentoFallido(int intentos, boolean bloqueada) {
     }
 
-    /** Circuito asignado a un operador, con su zona. */
     public record Asignacion(long usuarioId, String circuitoId, String zona) {
     }
 
@@ -55,9 +42,6 @@ public class RepositorioUsuarios {
         this.sql = sql;
     }
 
-    // ------------------------------------------------------------------ usuarios
-
-    /** @return el id del usuario creado */
     public long crear(String nombre, String hashClave, String rol) {
         return sql.consultarUno("INSERT INTO usuario (nombre, hash_clave, rol) VALUES (?, ?, ?) RETURNING id", s -> {
             s.setString(1, nombre);
@@ -80,7 +64,6 @@ public class RepositorioUsuarios {
         return sql.consultar("SELECT " + COLUMNAS + " FROM usuario ORDER BY nombre", RepositorioUsuarios::mapear);
     }
 
-    /** Cambia rol y estado activo. @return {@code false} si el usuario no existe */
     public boolean actualizar(long id, String rol, boolean activo) {
         return sql.actualizar("UPDATE usuario SET rol = ?, activo = ? WHERE id = ?", s -> {
             s.setString(1, rol);
@@ -96,13 +79,6 @@ public class RepositorioUsuarios {
         }) == 1;
     }
 
-    // ------------------------------------------------------------------ inicio de sesion (QAW-3)
-
-    /**
-     * Suma un intento fallido de forma atomica (dos intentos simultaneos no se pierden) y
-     * bloquea la cuenta al llegar a {@value #MAXIMO_INTENTOS}. Para un nombre inexistente
-     * devuelve vacio, sin revelar si el usuario existe a quien llama desde fuera.
-     */
     public Optional<IntentoFallido> registrarIntentoFallido(String nombre) {
         return sql.consultarUno(
                 "UPDATE usuario SET intentos_fallidos = LEAST(intentos_fallidos + 1, " + MAXIMO_INTENTOS + "), "
@@ -113,21 +89,16 @@ public class RepositorioUsuarios {
                 fila -> new IntentoFallido(fila.getInt(1), fila.getObject(2) != null));
     }
 
-    /** Ingreso correcto: vuelve a cero el contador (no desbloquea una cuenta bloqueada). */
     public void registrarIngresoExitoso(long id) {
         sql.actualizar("UPDATE usuario SET intentos_fallidos = 0 WHERE id = ? AND bloqueado_en IS NULL",
                 s -> s.setLong(1, id));
     }
 
-    /** Solo el ADMIN desbloquea una cuenta. */
     public boolean desbloquear(long id) {
         return sql.actualizar("UPDATE usuario SET intentos_fallidos = 0, bloqueado_en = NULL WHERE id = ?",
                 s -> s.setLong(1, id)) == 1;
     }
 
-    // ------------------------------------------------------------------ roles y permisos (RF-35e)
-
-    /** Lo que consulta el Proxy de proteccion en cada endpoint. */
     public boolean tienePermiso(String nombreUsuario, String permiso) {
         return sql.consultarUno(
                 "SELECT EXISTS (SELECT 1 FROM usuario u JOIN rol_permiso rp ON rp.rol = u.rol "
@@ -168,9 +139,6 @@ public class RepositorioUsuarios {
         });
     }
 
-    // ------------------------------------------------------------------ asignacion de zonas
-
-    /** Asigna un circuito a un usuario; la zona se toma del circuito. Idempotente. */
     public void asignarCircuito(long usuarioId, String circuitoId) {
         int filas = sql.actualizar(
                 "INSERT INTO asignacion_zona (usuario_id, circuito_id, zona) "
@@ -191,21 +159,17 @@ public class RepositorioUsuarios {
         });
     }
 
-    /** GET /api/asignaciones/mia y filtro de zona del panel y del SSE. */
     public List<Asignacion> asignacionesDe(long usuarioId) {
         return sql.consultar("SELECT usuario_id, circuito_id, zona FROM asignacion_zona WHERE usuario_id = ? "
                 + "ORDER BY circuito_id", s -> s.setLong(1, usuarioId),
                 fila -> new Asignacion(fila.getLong(1), fila.getString(2), fila.getString(3)));
     }
 
-    /** RF-28b: nombres de los operadores activos que deben recibir una alarma de este circuito. */
     public List<String> operadoresDeCircuito(String circuitoId) {
         return sql.consultar("SELECT u.nombre FROM asignacion_zona a JOIN usuario u ON u.id = a.usuario_id "
                 + "WHERE a.circuito_id = ? AND u.activo AND u.bloqueado_en IS NULL ORDER BY u.nombre",
                 s -> s.setString(1, circuitoId), fila -> fila.getString(1));
     }
-
-    // ------------------------------------------------------------------ interno
 
     private static Usuario mapear(ResultSet fila) throws SQLException {
         return new Usuario(

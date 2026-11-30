@@ -39,8 +39,6 @@ class CargaControllerTest {
     @MockitoBean
     private ServicioCargaHistoricos historicos;
 
-    // ProxyProteccionApi (web, HandlerInterceptor) entra en el slice; CargaController SI
-    // esta en sus reglas (CARGAS_EJECUTAR), asi que hay que simular una sesion ADMIN con permiso.
     @MockitoBean
     private AlmacenSesiones sesiones;
 

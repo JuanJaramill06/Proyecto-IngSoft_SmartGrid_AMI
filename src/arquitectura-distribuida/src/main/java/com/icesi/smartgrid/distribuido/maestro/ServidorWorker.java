@@ -9,13 +9,6 @@ import com.zeroc.Ice.Util;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * Proceso del {@code worker-balance} (07/13 §9, RF-28/RF-29): localiza al
- * {@code maestro-analitica} SOLO por su identidad (via IceGrid, Broker) y le pide tarea
- * ({@code obtenerTarea}) / le devuelve el parcial ({@code confirmarParcial}) por invocacion ICE,
- * en bucle, igual que {@code requestTask}/{@code processTask} de 13 §9. {@code WorkerBalance} es
- * la logica de calculo; este proceso solo la conecta al Broker.
- */
 public final class ServidorWorker {
 
     private static final System.Logger LOG = System.getLogger(ServidorWorker.class.getName());
@@ -48,10 +41,6 @@ public final class ServidorWorker {
         }
     }
 
-    /**
-     * Separado de main para poder probarlo, y reusado por las pruebas de {@code servidor-aplicacion}
-     * para levantar workers de prueba contra un {@code ServicioAnaliticaPrx} colocado (sin IceGrid).
-     */
     public static void ejecutarBucle(ServicioAnaliticaPrx maestro, AtomicBoolean detener) {
         WorkerBalance worker = new WorkerBalance();
         while (!detener.get()) {

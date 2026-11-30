@@ -1,11 +1,5 @@
 package com.icesi.smartgrid.nucleo.persistencia;
 
-/**
- * Dead-letter real (13 §5, RF-30b): lo que el consumidor no pudo guardar ni reintentando de a
- * una, en una tabla ({@code lectura_descartada}), no en un topico IceStorm sin suscriptor (que
- * lo descartaria sin dejar rastro). Sin dependencia de ICE: la arquitectura distribuida arma el
- * payload y llama a {@link #guardar}.
- */
 public class RepositorioLecturaDescartada {
 
     private static final String GUARDAR =

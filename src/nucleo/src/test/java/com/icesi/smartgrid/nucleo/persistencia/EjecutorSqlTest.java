@@ -93,7 +93,6 @@ class EjecutorSqlTest {
 
     @Test
     void unLoteQueFallaNoDejaNadaAMedias() {
-        // La fila 1001 (tercer lote) viola la PK: los dos lotes anteriores tambien se revierten.
         List<String> ids = new java.util.ArrayList<>(
                 IntStream.rangeClosed(1, 1100).mapToObj(i -> String.format("C-%04d", i)).toList());
         ids.set(1000, "C-0001");
@@ -131,7 +130,7 @@ class EjecutorSqlTest {
         assertThrows(ErrorPersistencia.class, () -> sql.enTransaccion(() -> {
             insertarCircuito("MT-01");
             sql.enTransaccion(() -> insertarCircuito("MT-02"));
-            insertarCircuito("MT-01"); // PK duplicada: revierte tambien lo de la transaccion interna
+            insertarCircuito("MT-01");
         }));
 
         assertEquals(0, contar("circuito"));
@@ -149,9 +148,6 @@ class EjecutorSqlTest {
 
     @Test
     void losInstantesNoDependenDeLaZonaHorariaDeLaJvm() {
-        // El driver JDBC fija la zona de la sesion con la de la JVM (db/postgresql.conf).
-        // Con la JVM en hora de Colombia, una lectura de las 23:59:30 UTC del 31 de enero
-        // debe seguir cayendo en la particion de enero y volver como el mismo Instant.
         TimeZone original = TimeZone.getDefault();
         TimeZone.setDefault(TimeZone.getTimeZone("America/Bogota"));
         try {

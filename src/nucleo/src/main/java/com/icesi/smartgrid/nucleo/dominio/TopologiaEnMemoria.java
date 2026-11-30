@@ -6,11 +6,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * Topologia de la red cargada en memoria desde la base de datos (CUC "Cargar listado red",
- * RF-09 en docs/specs/03-base-de-datos.md). Sin acceso a BD por mensaje (RF-01b): se construye
- * una vez al arrancar y se consulta en memoria por cada datagrama.
- */
 public final class TopologiaEnMemoria implements Topologia {
 
     private final Map<String, Circuito> circuitosPorId;
@@ -62,22 +57,18 @@ public final class TopologiaEnMemoria implements Topologia {
         return Optional.ofNullable(medidoresPorId.get(meterId));
     }
 
-    /** Mapa (RF-32) y panel por zona (RF-35b): todos los transformadores cargados. */
     public List<Transformador> transformadores() {
         return List.copyOf(transformadoresPorId.values());
     }
 
-    /** "Visualizar zonas asignadas" y el detalle de circuito: todos los circuitos cargados. */
     public List<Circuito> circuitos() {
         return List.copyOf(circuitosPorId.values());
     }
 
-    /** RF-01b: circuito al que pertenece un transformador, para enriquecer el datagrama. */
     public Optional<String> circuitoDelTransformador(String transformerId) {
         return transformador(transformerId).map(Transformador::circuitoId);
     }
 
-    /** RF-01b: zona del transformador (la misma de su circuito, ver 03 §circuito/transformador). */
     public Optional<String> zonaDelTransformador(String transformerId) {
         return transformador(transformerId).map(Transformador::zona);
     }

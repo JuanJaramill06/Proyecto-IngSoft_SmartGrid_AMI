@@ -5,14 +5,6 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 
-/**
- * Estado actual de medidores, transformadores y circuitos (tabla {@code estado_red};
- * CUC "Actualizar estado", RF-35b). Alimenta el panel por zona y el mapa.
- *
- * <p>Que estado corresponde a cada evento es una regla del modelo (quien llama); este
- * repositorio solo lo guarda. Lo unico que decide es el orden: un datagrama atrasado no pisa
- * un estado mas reciente.</p>
- */
 public class RepositorioEstadoRed {
 
     public enum TipoEntidad { MEDIDOR, TRANSFORMADOR, CIRCUITO }
@@ -22,7 +14,6 @@ public class RepositorioEstadoRed {
     public record EstadoEntidad(TipoEntidad tipo, String id, Estado estado, Instant ultimoTs) {
     }
 
-    // El WHERE del DO UPDATE ignora un estado mas viejo que el guardado (datagramas fuera de orden).
     private static final String ACTUALIZAR =
             "INSERT INTO estado_red (entidad_tipo, entidad_id, estado, ultimo_ts) VALUES (?, ?, ?, ?) "
             + "ON CONFLICT (entidad_tipo, entidad_id) DO UPDATE "
@@ -49,11 +40,6 @@ public class RepositorioEstadoRed {
         this.sql = sql;
     }
 
-    /**
-     * Guarda el estado si es al menos tan reciente como el que habia.
-     *
-     * @return {@code true} si se guardo; {@code false} si era un estado atrasado
-     */
     public boolean actualizar(TipoEntidad tipo, String id, Estado estado, Instant ts) {
         return sql.actualizar(ACTUALIZAR, s -> {
             s.setString(1, tipo.name());
@@ -73,7 +59,6 @@ public class RepositorioEstadoRed {
         }, RepositorioEstadoRed::mapear);
     }
 
-    /** Estado de unos circuitos y de sus transformadores: el panel de un operador (RF-35b). */
     public List<EstadoEntidad> deCircuitos(Collection<String> circuitos) {
         if (circuitos.isEmpty()) {
             return List.of();

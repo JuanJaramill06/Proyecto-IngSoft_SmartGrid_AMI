@@ -14,15 +14,6 @@
   <artifactId>nucleo</artifactId>
   <packaging>jar</packaging>
 
-  <!--
-    docs/specs/02-nucleo-dominio.md
-    RNF-08: sin dependencia de Spring en dominio y analitica.
-    El paquete `persistencia` (JDBC puro, sin ORM ni Spring; propiedad de B) usa
-    solo java.sql/javax.sql: el driver de PostgreSQL va en scope runtime para que
-    lo hereden los servicios. La regla de cobertura de JaCoCo (AC-02-1) se acota
-    a `dominio`/`analitica` con <includes>; `persistencia` se prueba contra un
-    PostgreSQL 16 embebido que ejecuta db/init.sql.
-  -->
   <properties>
     <postgresql.version>42.7.4</postgresql.version>
     <embedded-postgres.version>2.0.7</embedded-postgres.version>
@@ -31,7 +22,6 @@
 
   <dependencyManagement>
     <dependencies>
-      <!-- Binarios de PostgreSQL 16 (misma version mayor que el contenedor, spec 03). -->
       <dependency>
         <groupId>io.zonky.test.postgres</groupId>
         <artifactId>embedded-postgres-binaries-bom</artifactId>
@@ -96,13 +86,11 @@
               <goal>check</goal>
             </goals>
             <configuration>
-              <!-- AC-02-1 mide solo dominio y analitica (persistencia queda fuera de la regla). -->
               <includes>
                 <include>com/icesi/smartgrid/nucleo/dominio/**</include>
                 <include>com/icesi/smartgrid/nucleo/analitica/**</include>
               </includes>
               <rules>
-                <!-- AC-02-1: pruebas unitarias >= 80% de lineas en dominio y analitica. -->
                 <rule>
                   <element>BUNDLE</element>
                   <limits>

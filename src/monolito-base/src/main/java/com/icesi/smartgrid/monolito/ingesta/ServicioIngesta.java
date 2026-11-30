@@ -30,26 +30,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * Modelo de la ingesta del monolito (MVC "Fat Model": aqui estan las reglas; el controlador
- * solo recibe y delega). Flujo SINCRONO de docs/specs/04-monolito.md, todo dentro de la misma
- * peticion HTTP:
- *
- * <pre>
- * recibir -> Extraer campos + validar (Validador) -> Combinar datos de red (circuito, zona)
- *         -> [una transaccion] lectura + evento + estado de la red + alarma si es critico
- *         -> responder 202 -> avisar la alarma nueva (despues de confirmar)
- * </pre>
- *
- * <p>Sin colas, sin hilos propios, sin optimizaciones (RNF-10): es la linea base de la
- * comparacion; lo que tarde PostgreSQL lo espera el dispositivo.</p>
- */
 @Service
 public class ServicioIngesta {
 
     private static final Logger LOG = LoggerFactory.getLogger(ServicioIngesta.class);
 
-    /** Lo que se le responde al dispositivo con el 202 (JSON: nuevo, critico, alarma_id). */
     @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
     public record ResultadoIngesta(boolean nuevo, boolean critico, Long alarmaId) {
     }
@@ -74,13 +59,6 @@ public class ServicioIngesta {
         this.publicador = publicador;
     }
 
-    // ------------------------------------------------------------------ CUC "Transmitir telemetria"
-
-    /**
-     * RF-10: valida, persiste y (si es critico) genera la alarma antes de responder.
-     *
-     * @throws DatagramaInvalidoException con todos los motivos (RF-01); no se persiste nada
-     */
     public ResultadoIngesta recibirDatagrama(DatagramaJson json) {
         ContextoRed.Estado red = contexto.exigir();
         Datagrama datagrama = extraerCampos(json);
@@ -89,7 +67,6 @@ public class ServicioIngesta {
         boolean critico = red.validador().esCritico(enriquecido);
 
         ResultadoTransaccion resultado = sql.enTransaccion(() -> {
-            // RF-02: si la lectura ya estaba, este datagrama ya se proceso entero; nada mas que hacer.
             if (!lecturas.insertar(enriquecido)) {
                 return new ResultadoTransaccion(false, Optional.empty());
             }
@@ -106,9 +83,6 @@ public class ServicioIngesta {
         return new ResultadoIngesta(resultado.nuevo(), critico, resultado.alarma().map(AlarmaRegistrada::id).orElse(null));
     }
 
-    // ------------------------------------------------------------------ CUC "Registrar evento" (campo/cuadrilla)
-
-    /** {@code POST /api/eventos}: evento sin medicion, de una terminal de campo o una cuadrilla. */
     public ResultadoIngesta recibirEventoDeCampo(EventoCampoJson json) {
         ContextoRed.Estado red = contexto.exigir();
         List<String> motivos = new ArrayList<>();
@@ -141,14 +115,6 @@ public class ServicioIngesta {
         return new ResultadoIngesta(true, critico, alarma.map(AlarmaRegistrada::id).orElse(null));
     }
 
-    // ------------------------------------------------------------------ pasos del flujo
-
-    /**
-     * Avisa la alarma nueva (Observer, RF-11). Ocurre DESPUES de confirmar la transaccion: si
-     * el aviso falla, la alarma ya esta guardada y el dispositivo debe recibir su 202 igual
-     * (un 503 lo haria reintentar algo que ya se proceso). Los operadores la ven por
-     * GET /api/alarmas aunque no les llegue por SSE.
-     */
     private void avisar(AlarmaRegistrada alarma) {
         try {
             publicador.publishEvent(new AlarmaRegistradaEvento(alarma));
@@ -160,12 +126,10 @@ public class ServicioIngesta {
     private record ResultadoTransaccion(boolean nuevo, Optional<AlarmaRegistrada> alarma) {
     }
 
-    /** NORMAL es la lectura ordinaria (spec 01); cualquier otro codigo es un evento. */
     private static boolean esNormal(String eventCode) {
         return "NORMAL".equals(eventCode);
     }
 
-    /** CUC "Extraer campos": JSON -> Datagrama; lanza con todos los motivos si falta algo. */
     private Datagrama extraerCampos(DatagramaJson json) {
         List<String> motivos = new ArrayList<>();
         Datagrama datagrama = extraerCampos(json, motivos);
@@ -199,18 +163,12 @@ public class ServicioIngesta {
         }
     }
 
-    /** RF-01b: circuito y zona desde la topologia en memoria, sin consultar la base. */
     private static Datagrama combinarDatosDeRed(ContextoRed.Estado red, Datagrama d) {
         return d.enriquecido(
                 red.topologia().circuitoDelTransformador(d.transformerId()).orElse(null),
                 red.topologia().zonaDelTransformador(d.transformerId()).orElse(null));
     }
 
-    /**
-     * CUC "Actualizar estado". El medidor refleja siempre su ultimo datagrama. El
-     * transformador y el circuito solo suben de estado con un evento (ALERTA o CRITICO): una
-     * lectura NORMAL de un medidor no borra la alarma de otro medidor del mismo transformador.
-     */
     private void actualizarEstado(Datagrama d, boolean critico) {
         Estado estado = critico ? Estado.CRITICO
                 : esNormal(d.eventCode()) ? Estado.NORMAL : Estado.ALERTA;
@@ -248,11 +206,6 @@ public class ServicioIngesta {
         }
     }
 
-    /**
-     * Acepta ISO-8601 con zona ({@code 2025-01-01T00:00:30Z}, {@code ...-05:00}) y sin zona
-     * como en el contrato y el dataset ({@code 2025-01-01T00:00:30} o con espacio): sin zona
-     * se toma como UTC, igual que la carga de historicos (RNF-05).
-     */
     static Instant leerInstante(String texto, List<String> motivos) {
         String limpio = texto.trim().replace(' ', 'T');
         try {

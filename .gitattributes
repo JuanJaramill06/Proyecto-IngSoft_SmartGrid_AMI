@@ -1,5 +1,3 @@
-# Los scripts se ejecutan en el PC del laboratorio (Linux): siempre con fin de linea LF,
-# aunque se editen en Windows. Con CRLF, bash falla con "$'\r': command not found".
 *.sh   text eol=lf
 *.sql  text eol=lf
 *.yml  text eol=lf

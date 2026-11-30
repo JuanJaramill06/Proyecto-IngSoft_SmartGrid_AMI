@@ -20,11 +20,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * CUC "Visualizar zonas asignadas", "Consultar detalle circuito" y "Visualizar estado de la
- * red" (spec 08 P1, RF-32/RF-35b/RF-35c), lado distribuido. Misma API que el monolito (RF-13).
- * Usa la unica topologia fija de {@link BaseDatosEmbebida}: MT-01/Comuna 2/T-101.
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 class PanelApiTest {
@@ -66,9 +61,6 @@ class PanelApiTest {
         String operador = token("operador-panel-zonas-d", "clave-segura", "OPERADOR");
         asignar(admin, "operador-panel-zonas-d", "MT-01");
 
-        // El estado puede no ser NORMAL si otra prueba ya genero una alarma sobre T-101/MT-01
-        // (BaseDatosEmbebida es compartida por todo el modulo); aqui solo importa que "zonas
-        // asignadas" trae el circuito que se le asigno a este operador.
         mvc.perform(con(get("/api/zonas/asignadas"), operador))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].circuito_id").value("MT-01"))
@@ -88,7 +80,6 @@ class PanelApiTest {
                 .andExpect(jsonPath("$.transformadores[*].id", hasItem("T-101")));
     }
 
-    /** AC-08-5: el circuito no esta en su asignacion_zona (no hace falta que exista en la topologia). */
     @Test
     void detalleDeCircuitoFueraDeZonaDa403() throws Exception {
         String operador = token("operador-panel-403-d", "clave-segura", "OPERADOR");

@@ -2,7 +2,6 @@ package com.icesi.smartgrid.servidor.web;
 
 import java.util.List;
 
-/** Peticion invalida: se responde 400 con todos los motivos ({@link ManejadorErrores}). */
 public class SolicitudInvalidaException extends RuntimeException {
 
     private final List<String> motivos;

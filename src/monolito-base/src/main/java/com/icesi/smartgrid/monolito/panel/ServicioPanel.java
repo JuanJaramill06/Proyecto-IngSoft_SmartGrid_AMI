@@ -21,19 +21,12 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * Panel por zona, detalle de circuito y mapa (spec 08 P1, RF-32/RF-35b). El operador solo ve
- * los circuitos de su {@code asignacion_zona} (RF-35c/AC-08-5): el estado nunca lo manda el
- * cliente, siempre sale de {@link RepositorioEstadoRed} (alimentado por el pipeline real).
- */
 @Service
 public class ServicioPanel {
 
-    /** Un circuito con su estado vigente, para el panel y "zonas asignadas". */
     public record CircuitoEstado(String circuitoId, String nombre, String zona, Estado estado) {
     }
 
-    /** Un transformador con lo que necesita el mapa (RF-32) o el detalle de un circuito. */
     public record TransformadorEstado(String id, String nombre, String circuitoId, String zona,
                                       Double lat, Double lon, Estado estado, ClaseRiesgo clase,
                                       boolean alarmaActiva) {
@@ -58,7 +51,6 @@ public class ServicioPanel {
         this.balance = balance;
     }
 
-    /** CUC "Visualizar zonas asignadas": los circuitos del operador, con su estado. */
     public List<CircuitoEstado> zonasAsignadas(long usuarioId) {
         List<Asignacion> asignaciones = usuarios.asignacionesDe(usuarioId);
         Map<String, Estado> estadoPorCircuito = estadoPorCircuito(asignaciones);
@@ -68,10 +60,6 @@ public class ServicioPanel {
                 .toList();
     }
 
-    /**
-     * CUC "Consultar detalle circuito": 403 (vacio) si el circuito no esta entre los asignados
-     * al operador (AC-08-5); si existe, el circuito con sus transformadores.
-     */
     public Optional<CircuitoDetalle> detalleCircuito(long usuarioId, String circuitoId) {
         List<Asignacion> asignaciones = usuarios.asignacionesDe(usuarioId);
         Optional<Asignacion> asignado = asignaciones.stream()
@@ -82,7 +70,6 @@ public class ServicioPanel {
         Circuito circuito = contexto.exigir().topologia().circuito(circuitoId)
                 .orElseThrow(() -> new SolicitudInvalidaException(List.of("no existe el circuito " + circuitoId)));
         List<Transformador> transformadores = transformadoresDeCircuito(circuitoId);
-        // Una sola consulta: deCircuitos ya trae el estado del circuito Y de sus transformadores.
         List<EstadoEntidad> estadoDelCircuito = estados.deCircuitos(List.of(circuitoId));
         Map<String, Estado> estadoPorTransformador = estadoDelCircuito.stream()
                 .filter(e -> e.tipo() == TipoEntidad.TRANSFORMADOR)
@@ -99,7 +86,6 @@ public class ServicioPanel {
                 estadoCircuito, detalle));
     }
 
-    /** CUC "Visualizar estado de la red" (RF-32): todos los transformadores, sin filtrar por zona. */
     public List<TransformadorEstado> mapaTransformadores() {
         List<Transformador> transformadores = contexto.exigir().topologia().transformadores();
         Map<String, Estado> estadoPorTransformador = estadoDirecto(TipoEntidad.TRANSFORMADOR,
@@ -109,10 +95,6 @@ public class ServicioPanel {
         return transformadores.stream().map(t -> aTransformadorEstado(t, estadoPorTransformador, clases, conAlarma)).toList();
     }
 
-    /**
-     * CUC "Estado en tiempo real... por zona asignada": 403 (vacio) si la zona no es una de
-     * las asignadas al operador.
-     */
     public Optional<List<CircuitoEstado>> estadoDeZona(long usuarioId, String zona) {
         List<Asignacion> deLaZona = usuarios.asignacionesDe(usuarioId).stream()
                 .filter(a -> a.zona().equals(zona)).toList();

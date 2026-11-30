@@ -18,11 +18,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/**
- * CUC "Administrar lista de eventos" (spec 08 P0, RF-33): alta y edicion de codigos del
- * catalogo. Cada cambio llama a {@link ContextoRed#recargarCatalogo()} para que el Validador
- * lo vea sin reiniciar el servicio.
- */
 @RestController
 public class CatalogoController {
 
@@ -97,7 +92,6 @@ public class CatalogoController {
         validarNormalFijo(codigo, c);
     }
 
-    /** NORMAL siempre activo y nunca critico (db/init.sql, catalogo_normal_fijo). */
     private static void validarNormalFijo(String codigo, CatalogoJson c) {
         if ("NORMAL".equals(codigo) && (c.esCritico() || !c.activo())) {
             throw new SolicitudInvalidaException(List.of("NORMAL siempre esta activo y nunca es critico"));

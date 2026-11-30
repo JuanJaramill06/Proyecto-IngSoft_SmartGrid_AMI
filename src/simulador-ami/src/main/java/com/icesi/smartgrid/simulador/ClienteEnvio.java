@@ -12,20 +12,11 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 
-/**
- * Envia datagramas y eventos de campo al destino (RF-18) con reintento y backoff exponencial
- * hasta recibir 202 (RF-19d, primer salto de Reliable Messaging): un 400 es un rechazo
- * definitivo del contrato y no se reintenta; un 503 (saturado) o una falla de red si.
- */
 public class ClienteEnvio implements Emisor {
 
     private static final int HTTP_ACEPTADO = 202;
     private static final int HTTP_INVALIDO = 400;
 
-    /**
-     * Tope por peticion: sin el, un servidor colgado bloquearia para siempre al hilo que
-     * envia. Al vencer cuenta como falla transitoria (se reintenta si corresponde).
-     */
     static final Duration TIMEOUT_PETICION = Duration.ofSeconds(10);
 
     private final HttpClient http;
@@ -40,14 +31,6 @@ public class ClienteEnvio implements Emisor {
         this(destino, redInestable, maxReintentos, backoffBaseMs, Map.of(), null);
     }
 
-    /**
-     * @param clavesPorTipo  clave de dispositivo (spec 08) por tipo, la misma que exige
-     *                       {@code ProxyProteccionIngesta} del monolito; un tipo ausente del
-     *                       mapa no agrega el encabezado para ESE tipo (compatibilidad con un
-     *                       monolito sin esa clave configurada, o con el distribuido, que la
-     *                       exige por ICE en vez de HTTP).
-     * @param claveCuadrillas clave para {@code POST /api/eventos} con origen CUADRILLA.
-     */
     public ClienteEnvio(String destino, RedInestable redInestable, int maxReintentos, long backoffBaseMs,
                         Map<TipoDispositivo, String> clavesPorTipo, String claveCuadrillas) {
         this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
@@ -63,14 +46,12 @@ public class ClienteEnvio implements Emisor {
         this(destino, new RedInestable(0, 0, 1), 5, 50);
     }
 
-    /** CUC "Transmitir telemetria": medidores y macromedidores. */
     @Override
     public ResultadoEnvio enviarDatagrama(Datagrama datagrama) {
         return enviarConReintentos("/api/datagramas", JsonContrato.deDatagrama(datagrama), datagrama.meterId(),
                 claveParaMeter(datagrama.meterId()));
     }
 
-    /** CUC "Registrar evento" desde una terminal de campo o un reporte de cuadrilla (RF-19b). */
     @Override
     public ResultadoEnvio enviarEventoCampo(Datagrama datagrama, String origen, String descripcion) {
         String cuerpo = JsonContrato.deEventoCampo(datagrama, origen, descripcion);
@@ -78,7 +59,6 @@ public class ClienteEnvio implements Emisor {
         return enviarConReintentos("/api/eventos", cuerpo, datagrama.meterId(), clave);
     }
 
-    /** La clave corresponde al tipo de dispositivo que dice ser {@code meterId} (igual que ClavesDispositivo del servidor). */
     private String claveParaMeter(String meterId) {
         TipoDispositivo tipo = TipoDispositivo.deducir(meterId);
         return tipo == null ? null : clavesPorTipo.get(tipo);

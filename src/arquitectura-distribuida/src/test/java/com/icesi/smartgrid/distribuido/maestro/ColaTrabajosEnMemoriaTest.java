@@ -68,9 +68,9 @@ class ColaTrabajosEnMemoriaTest {
         ColaTrabajos cola = new ColaTrabajosEnMemoria(List.of(tarea("T-101")), 5);
         ColaTrabajos.Entrega entrega = cola.obtenerTarea();
         Thread.sleep(20);
-        assertEquals(1, cola.reasignarVencidas());   // vencio: vuelve a pendientes
+        assertEquals(1, cola.reasignarVencidas());
 
-        cola.confirmarTarea(entrega.id());           // el worker lento confirma tarde
+        cola.confirmarTarea(entrega.id());
 
         assertFalse(cola.quedanTareas(), "el resultado tardio es valido: no hay que rehacerla");
         assertNull(cola.obtenerTarea());

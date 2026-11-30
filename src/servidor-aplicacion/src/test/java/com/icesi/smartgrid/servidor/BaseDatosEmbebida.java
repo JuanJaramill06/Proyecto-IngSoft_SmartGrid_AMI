@@ -11,11 +11,6 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
 
-/**
- * PostgreSQL 16 embebido con el esquema real (db/init.sql) y una topologia pequena,
- * compartido por las pruebas de integracion del servidor-aplicacion. Mismo patron que
- * {@code BaseDatosEmbebida} del monolito (RF-13: las dos APIs se prueban igual).
- */
 public final class BaseDatosEmbebida {
 
     private static EmbeddedPostgres servidor;
@@ -32,7 +27,6 @@ public final class BaseDatosEmbebida {
         propiedades.add("spring.datasource.password", () -> "postgres");
     }
 
-    /** Ejecuta SQL directo contra la base de pruebas (preparar datos propios de cada prueba). */
     public static void ejecutar(String sql) {
         try (Connection c = servidor.getPostgresDatabase().getConnection(); Statement s = c.createStatement()) {
             s.execute(sql);

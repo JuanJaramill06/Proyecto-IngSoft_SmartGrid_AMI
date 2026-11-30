@@ -1,14 +1,4 @@
 #!/usr/bin/env bash
-# Corre UN escenario de metricas (docs/specs/09) contra el despliegue que este arriba y deja,
-# junto al CSV del simulador, la carga del PC antes y despues (D-24/D-25: el laboratorio es
-# compartido; el informe declara la carga de cada corrida).
-#
-#   bash scripts/metricas/correr.sh monolito    E1 --tasa 24 --duracion 180
-#   bash scripts/metricas/correr.sh distribuido E2-1000 --tasa 1000 --duracion 60
-#
-# Siempre con los mismos dispositivos y semilla (640 medidores, 80 macros, 2 % criticos,
-# semilla 42) para que monolito y distribuido reciban la misma carga. Resultado en
-#   resultados/<destino>/<escenario>/  (envios.csv, carga.txt, simulador.txt)
 source "$(dirname "$0")/../comun.sh"
 
 destino="${1:-}"; escenario="${2:-}"; shift 2 || true

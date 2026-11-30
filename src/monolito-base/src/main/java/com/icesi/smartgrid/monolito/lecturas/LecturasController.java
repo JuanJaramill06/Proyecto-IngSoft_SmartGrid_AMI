@@ -17,7 +17,6 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 
-/** CUC "Consultar transformadores y lecturas del piloto" (spec 08 P0, rol ANALISTA). */
 @RestController
 public class LecturasController {
 
@@ -38,7 +37,6 @@ public class LecturasController {
         this.lecturas = lecturas;
     }
 
-    /** {@code GET /api/transformadores/{id}/lecturas?desde=...&hasta=...&limite=500} (desde incluido, hasta excluido). */
     @GetMapping("/api/transformadores/{id}/lecturas")
     public List<LecturaJson> lecturas(@PathVariable String id, @RequestParam String desde, @RequestParam String hasta,
                                       @RequestParam(defaultValue = "" + LIMITE_POR_DEFECTO) int limite) {
@@ -50,7 +48,6 @@ public class LecturasController {
         return lecturas.deTransformador(id, d, h, limite).stream().map(LecturaJson::de).toList();
     }
 
-    /** Mismos formatos que acepta el contrato (con o sin zona; sin zona se asume UTC, RNF-05). */
     private static Instant parsear(String texto, String campo) {
         String limpio = texto.trim().replace(' ', 'T');
         try {

@@ -9,10 +9,8 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/** Observer de spec 13 §2 sin servidor: attach, detach, filtro por zona y lapsed listeners. */
 class AlarmaSujetoTest {
 
-    /** Observador de prueba que guarda lo que recibe (o finge estar desconectado). */
     private static final class ObservadorDePrueba implements IObs {
         final List<Long> recibidas = new ArrayList<>();
         final Set<String> circuitos;
@@ -74,7 +72,6 @@ class AlarmaSujetoTest {
 
     @Test
     void unObservadorQueYaNoRespondeSeQuitaSolo() {
-        // AC-13-2: tras cerrar 10 sesiones el numero de observadores baja en 10 (sin lapsed listeners).
         AlarmaSujeto sujeto = new AlarmaSujeto();
         List<ObservadorDePrueba> sesiones = new ArrayList<>();
         for (int i = 0; i < 30; i++) {
@@ -92,9 +89,6 @@ class AlarmaSujetoTest {
 
     @Test
     void unObservadorQueLanzaUnaExcepcionNoAfectaALosDemasNiAQuienPublica() {
-        // Caso real del laboratorio: una conexion SSE cerrada por el cliente hizo que
-        // completeWithError lanzara IllegalStateException; subia hasta la ingesta y el
-        // dispositivo recibia 503 aunque su critico ya estaba guardado.
         AlarmaSujeto sujeto = new AlarmaSujeto();
         IObs roto = new IObs() {
             @Override
@@ -111,7 +105,7 @@ class AlarmaSujetoTest {
         sujeto.attach(roto);
         sujeto.attach(sano);
 
-        sujeto.notifyObservers(aviso(1, "MT-01"));   // no debe lanzar
+        sujeto.notifyObservers(aviso(1, "MT-01"));
 
         assertEquals(List.of(1L), sano.recibidas);
         assertEquals(1, sujeto.cantidadObservadores(), "el roto se quito");
@@ -119,7 +113,6 @@ class AlarmaSujetoTest {
 
     @Test
     void unObservadorDeOtraZonaNoSeQuitaAunqueEsteDesconectado() {
-        // Solo se le escribe (y se descubre que esta caido) cuando hay una alarma de su zona.
         AlarmaSujeto sujeto = new AlarmaSujeto();
         ObservadorDePrueba sur = new ObservadorDePrueba("MT-02");
         sur.conectado = false;

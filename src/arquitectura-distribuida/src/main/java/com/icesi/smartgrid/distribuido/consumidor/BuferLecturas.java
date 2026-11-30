@@ -12,34 +12,13 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
-/**
- * Producer-Consumer (Sesion 28; 13 §8) del consumidor-datagramas. Participantes:
- * <ul>
- *   <li>{@code Producer} = {@link #producir} — lo llama {@code extractor-datagrama}, el callback
- *       del suscriptor de IceStorm;</li>
- *   <li>{@code Queue} = una {@link ArrayBlockingQueue} ACOTADA;</li>
- *   <li>{@code Consumer} = los hilos {@code escritor-lotes} (un Thread Pool fijo, 13 §7) que
- *       sacan hasta {@value #TAMANO_LOTE} lecturas y las escriben juntas.</li>
- * </ul>
- * Suspension pasiva: con la cola llena el productor ESPERA (contrapresion hacia IceStorm, que
- * acumula en la cola de ese suscriptor); con la cola vacia los escritores DUERMEN en
- * {@code take()} sin consumir CPU (AC-13-8).
- *
- * <p>Si un lote falla, se reintenta lectura por lectura: las buenas se guardan y cada una que
- * siga fallando va a la dead-letter ({@code lectura_descartada} en PostgreSQL) sin frenar al
- * resto (AC-13-5).
- * Lo que esta en la cola al caerse el proceso se pierde: es la politica At-Most-Once de NORMAL
- * (D-18), el compromiso medido en E4.</p>
- */
 public class BuferLecturas implements AutoCloseable {
 
-    /** RF-06: lote maximo de insercion. */
     public static final int TAMANO_LOTE = 500;
 
     private static final int REINTENTOS_DE_CONEXION = 2;
     private static final long ESPERA_ENTRE_REINTENTOS_MS = 500;
 
-    /** Destino de lo que no se pudo guardar (dead-letter). */
     @FunctionalInterface
     public interface DeadLetter {
         void enviar(LecturaValidada lectura, String motivo);
@@ -70,12 +49,10 @@ public class BuferLecturas implements AutoCloseable {
         }
     }
 
-    /** Producer: espera si la cola esta llena (no se descarta nada aqui). */
     public void producir(LecturaValidada lectura) throws InterruptedException {
         cola.put(lectura);
     }
 
-    /** Consumer: duerme en take(); al despertar arma un lote de hasta 500 y lo escribe. */
     private void escribirMientrasHaya() {
         List<LecturaValidada> lote = new ArrayList<>(TAMANO_LOTE);
         while (activo) {
@@ -102,10 +79,6 @@ public class BuferLecturas implements AutoCloseable {
             return;
         }
         if (esFalloDeConexion(falla)) {
-            // Un corte de PostgreSQL afecta a TODO el lote por igual, no son "filas malas": si
-            // se reintenta de a una igual, las 500 fallan y las 500 van a la dead-letter aunque
-            // los datos esten perfectos. Un par de reintentos CORTOS con espera, al lote
-            // completo, le dan tiempo a una caida momentanea antes de rendirse fila por fila.
             for (int intento = 0; intento < REINTENTOS_DE_CONEXION && falla != null && esFalloDeConexion(falla); intento++) {
                 dormir(ESPERA_ENTRE_REINTENTOS_MS);
                 falla = intentarGuardar(lote);
@@ -114,7 +87,6 @@ public class BuferLecturas implements AutoCloseable {
                 return;
             }
         }
-        // Una mala no tumba a las buenas: de a una, y las que fallen a la dead-letter.
         for (LecturaValidada l : lote) {
             try {
                 persistencia.guardarLote(List.of(l));
@@ -130,7 +102,6 @@ public class BuferLecturas implements AutoCloseable {
         }
     }
 
-    /** @return la excepcion si fallo, o {@code null} si el lote completo quedo guardado. */
     private RuntimeException intentarGuardar(List<LecturaValidada> lote) {
         try {
             persistencia.guardarLote(lote);
@@ -141,7 +112,6 @@ public class BuferLecturas implements AutoCloseable {
         }
     }
 
-    /** SQLSTATE clase 08 (connection exception): la base no respondio, no un dato invalido. */
     static boolean esFalloDeConexion(Throwable e) {
         for (Throwable actual = e; actual != null; actual = actual.getCause()) {
             if (actual instanceof java.sql.SQLException sql && sql.getSQLState() != null
@@ -172,12 +142,6 @@ public class BuferLecturas implements AutoCloseable {
         return aDeadLetter.get();
     }
 
-    /**
-     * Apagado limpio: deja de aceptar iteraciones nuevas, espera a que los escritores terminen
-     * el lote en curso y despues escribe aqui mismo lo que haya quedado sin recoger en la cola
-     * (antes se perdia sin mas: "At-Most-Once" es la politica para una caida del proceso, no
-     * para un apagado ordenado que sí puede vaciarla primero).
-     */
     @Override
     public void close() {
         activo = false;

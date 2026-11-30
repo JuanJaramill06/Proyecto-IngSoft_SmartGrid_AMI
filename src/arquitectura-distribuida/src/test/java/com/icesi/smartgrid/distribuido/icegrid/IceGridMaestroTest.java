@@ -24,20 +24,6 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-/**
- * Broker (13 §4/§9, D-20/D-21, AC-07-5/AC-13-9) de punta a punta con IceGrid REAL: carga el
- * MISMO despliegue/distribuido/icegrid/smartgrid.xml que {@link IceGridReceptorTest}, que
- * registra {@code maestro-analitica} y 3 {@code worker-balance} como procesos SEPARADOS. Un
- * cliente dispara el balance invocando SOLO la identidad "maestro-analitica" (nunca IP/puerto);
- * los 3 workers, procesos aparte, lo localizan igual y se reparten las tareas.
- *
- * <p>La transparencia de localizacion (AC-07-5: reubicar el maestro a otro puerto sin tocar a los
- * workers) usa el MISMO mecanismo de IceGrid (proxy indirecto por identidad) que
- * {@link IceGridReceptorTest#elBrokerLocalizaAlReceptorPorIdentidadYRepartaEntreLasDosReplicas}
- * ya verifica ahi: no se repite aqui para no duplicar infraestructura de prueba.</p>
- *
- * <p>Necesita ZeroC Ice 3.7 instalado (icegridnode, icegridadmin, icebox); si no esta, se omite.</p>
- */
 class IceGridMaestroTest {
 
     @TempDir
@@ -135,7 +121,6 @@ class IceGridMaestroTest {
                 Files.writeString(parar, "node shutdown nodo1\n");
                 admin(parar);
             } catch (Exception | AssertionError ignorada) {
-                // si el nodo ya no responde, se fuerza abajo
             }
             nodo.waitFor(20, TimeUnit.SECONDS);
             nodo.descendants().forEach(ProcessHandle::destroyForcibly);
@@ -149,11 +134,6 @@ class IceGridMaestroTest {
         }
     }
 
-    /**
-     * AC-07-5/AC-13-9: el cliente solo conoce la identidad "maestro-analitica" (Broker); los 3
-     * worker-balance son procesos aparte, ya corriendo, que la localizan igual. El resultado
-     * debe quedar COMPLETADA con los 2 transformadores calculados por los workers externos.
-     */
     @Test
     void losTresWorkersExternosLocalizanAlMaestroPorIdentidadYCompletanElBalance() throws Exception {
         ServicioAnaliticaPrx maestro = ServicioAnaliticaPrx.checkedCast(

@@ -6,25 +6,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Queue;
 
-/**
- * Implementacion en memoria de {@link ColaTrabajos}: cada worker pide la siguiente tarea cuando
- * termina la anterior (mismo efecto que {@code prefetch=1}), en vez de recibirlas empujadas.
- * Hoy vive en el mismo proceso que {@code maestro-analitica}; cuando el adapter ICE expone
- * {@code obtenerTarea}/{@code confirmarTarea} a workers externos, son exactamente estos metodos
- * los que invoca por invocacion remota.
- *
- * <p>Todos los metodos son {@code synchronized} sobre el mismo monitor: mover una entrega de
- * {@code pendientes} a {@code enCurso} (en {@link #obtenerTarea()}) debe ser atomico respecto a
- * {@link #quedanTareas()}, que un hilo distinto (el que orquesta el mes en
- * {@code ServicioAnaliticaIce}) puede estar consultando en ese mismo instante: sin el lock, hay
- * una ventana entre sacar de pendientes y meter en enCurso donde ambas colecciones se ven vacias
- * y ese hilo concluiria el mes antes de que la tarea se confirme.</p>
- *
- * <p>RF-29: si un worker no confirma una tarea dentro del plazo (se cayo o quedo colgado), el
- * Maestro la reasigna a quien la pida despues. La deteccion es explicita
- * ({@link #reasignarVencidas()}), no un hilo de fondo, para que la orquestacion y las pruebas
- * controlen cuando se revisa.</p>
- */
 public class ColaTrabajosEnMemoria implements ColaTrabajos {
 
     private record EnCurso(Entrega entrega, long vencimientoNanos) {
@@ -58,8 +39,6 @@ public class ColaTrabajosEnMemoria implements ColaTrabajos {
     @Override
     public synchronized void confirmarTarea(long id) {
         enCurso.remove(id);
-        // Confirmacion tardia (RF-29): si la tarea ya vencio y volvio a la cola, su resultado
-        // igual es valido; se saca de pendientes para no rehacerla ni dejar el mes esperando.
         pendientes.removeIf(entrega -> entrega.id() == id);
     }
 

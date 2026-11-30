@@ -19,11 +19,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * CUC "Consultar transformadores y lecturas del piloto" (spec 08 P0, rol ANALISTA), lado
- * distribuido. Aqui no hay {@code /api/datagramas} HTTP (el primer salto es ICE, D-26): las
- * lecturas se insertan directo, igual que en otras pruebas de este modulo.
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 class LecturasApiTest {

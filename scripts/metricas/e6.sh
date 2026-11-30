@@ -1,15 +1,4 @@
 #!/usr/bin/env bash
-# E6 (docs/specs/09): analisis anual -> aqui el balance de UN mes con el dataset real,
-# monolito (secuencial) vs distribuido (maestro + workers). Mismo mes y mismos datos en los dos.
-#
-#   bash scripts/metricas/e6.sh monolito 3
-#   bash scripts/metricas/e6.sh distribuido 3
-#
-# Deja en resultados/<destino>/E6-mes<M>/:
-#   ejecucion.json   lo que devuelve GET /api/balance/ejecucion (duracion_ms, memoria pico, ...)
-#   resultados.json  GET /api/balance/resultados (balance y perdida por transformador)
-#   recursos.csv     cada 2 s: hora, carga del PC, CPU% y RAM de cada contenedor del despliegue
-#   carga.txt        carga antes y despues
 source "$(dirname "$0")/../comun.sh"
 
 destino="${1:-}"; mes="${2:-3}"
@@ -20,7 +9,6 @@ else URL=http://127.0.0.1:18080; PROYECTO=smartgrid_dist; fi
 SALIDA="$RAIZ/resultados/$destino/E6-mes$mes"
 mkdir -p "$SALIDA"
 
-# Sesion de ANALISTA (BALANCE_EJECUTAR/BALANCE_CONSULTAR, D-32).
 CLAVE="analista-e6-$(date +%s)"
 bash "$RAIZ/scripts/crear-usuario.sh" "despliegue/$destino" analista-e6 "$CLAVE" ANALISTA > /dev/null
 token="$(curl -s -X POST "$URL/api/auth/login" -H 'Content-Type: application/json' \

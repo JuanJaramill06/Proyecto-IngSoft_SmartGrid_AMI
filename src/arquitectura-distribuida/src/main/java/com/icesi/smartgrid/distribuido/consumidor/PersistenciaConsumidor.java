@@ -19,12 +19,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * Lo que el consumidor-datagramas escribe en PostgreSQL, con los repositorios de {@code nucleo}
- * (los mismos del monolito: misma logica, distinta arquitectura, D-05). Reglas de estado
- * iguales al monolito: el medidor refleja su ultimo datagrama; transformador y circuito solo
- * suben con un evento (ALERTA o CRITICO).
- */
 public class PersistenciaConsumidor {
 
     private final EjecutorSql sql;
@@ -45,21 +39,11 @@ public class PersistenciaConsumidor {
         return sql;
     }
 
-    /**
-     * {@code consolidador-lecturas} + {@code actualizador-estado}: un lote de lecturas NO criticas
-     * en una transaccion. Las que traen medicion van a {@code lectura} por lotes de 500 (RF-06);
-     * los eventos (VOLTAGE_SAG, reportes de campo) a {@code evento}.
-     *
-     * @return cuantas lecturas eran nuevas
-     */
     public int guardarLote(Collection<LecturaValidada> lote) {
         return sql.enTransaccion(() -> {
             List<Datagrama> conMedicion = lote.stream().filter(PersistenciaConsumidor::traeMedicion)
                     .map(PersistenciaConsumidor::aDominio).toList();
             int nuevas = lecturas.insertarLote(conMedicion);
-            // Estado: una sola actualizacion por entidad (la mas reciente del lote) y SIEMPRE en el
-            // mismo orden (medidores, transformadores, circuitos; cada grupo por id). Con un orden
-            // global unico, dos escritores concurrentes no pueden bloquearse mutuamente (deadlock).
             java.util.TreeMap<String, Object[]> porEntidad = new java.util.TreeMap<>();
             for (LecturaValidada l : lote) {
                 Datagrama d = aDominio(l);
@@ -82,7 +66,6 @@ public class PersistenciaConsumidor {
         });
     }
 
-    /** Clave ordenable "tipo|id": el orden del TreeMap es el orden global de bloqueo. */
     private static void anotar(java.util.TreeMap<String, Object[]> porEntidad, TipoEntidad tipo, String id,
                                Estado estado, Instant ts) {
         String clave = tipo.ordinal() + "|" + id;
@@ -92,10 +75,6 @@ public class PersistenciaConsumidor {
         }
     }
 
-    /**
-     * {@code detector-alarmas}: un critico ya deduplicado por el inbox. Lectura (si trae medicion),
-     * evento, estado CRITICO y alarma, en la transaccion que abrio quien llama.
-     */
     public Optional<AlarmaRegistrada> guardarCritico(LecturaValidada l) {
         Datagrama d = aDominio(l);
         if (traeMedicion(l)) {
@@ -116,7 +95,6 @@ public class PersistenciaConsumidor {
         }
     }
 
-    /** Los reportes de campo (TERMINAL por /eventos, CUADRILLA) no traen medicion: solo evento. */
     static boolean traeMedicion(LecturaValidada l) {
         return !"CUADRILLA".equals(l.origen) && !(l.descripcion != null && !l.descripcion.isEmpty());
     }

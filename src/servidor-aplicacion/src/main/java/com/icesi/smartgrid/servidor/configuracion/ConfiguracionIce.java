@@ -8,12 +8,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/**
- * Cliente ICE de {@code servidor-aplicacion} hacia {@code maestro-analitica} (Broker, D-20/D-21,
- * D-24/D-25): el locator de IceGrid siempre por variable de entorno, nunca localhost fijo en una
- * corrida oficial. {@code uncheckedCast} (sin ping remoto al armar el bean): si el maestro aun no
- * esta arriba cuando arranca este servicio, falla la PRIMERA invocacion, no el arranque.
- */
 @Configuration
 public class ConfiguracionIce {
 

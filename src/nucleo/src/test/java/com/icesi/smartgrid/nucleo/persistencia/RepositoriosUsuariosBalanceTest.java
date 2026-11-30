@@ -24,7 +24,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RepositoriosUsuariosBalanceTest {
 
-    /** Hash BCrypt de ejemplo (formato valido para el CHECK de usuario.hash_clave). */
     private static final String HASH = "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
     private static final String OTRO_HASH = "$2b$12$abcdefghijklmnopqrstuuJ9Qm8bM6g8yRkq3o8m2Yx1Qy5ZQxW9a";
 
@@ -131,7 +130,7 @@ class RepositoriosUsuariosBalanceTest {
         void rolesNuevosSeAdministranSinTocarCodigo() {
             usuarios.crearRol("SUPERVISOR", "Supervisor de turno");
             usuarios.otorgarPermiso("SUPERVISOR", "ALARMAS_CONSULTAR");
-            usuarios.otorgarPermiso("SUPERVISOR", "ALARMAS_CONSULTAR");   // idempotente
+            usuarios.otorgarPermiso("SUPERVISOR", "ALARMAS_CONSULTAR");
             usuarios.otorgarPermiso("SUPERVISOR", "ESTADO_RED_CONSULTAR");
             usuarios.quitarPermiso("SUPERVISOR", "ESTADO_RED_CONSULTAR");
 
@@ -149,10 +148,10 @@ class RepositoriosUsuariosBalanceTest {
             long op3 = usuarios.crear("op3", HASH, "OPERADOR");
             usuarios.asignarCircuito(op1, "MT-01");
             usuarios.asignarCircuito(op1, "MT-02");
-            usuarios.asignarCircuito(op1, "MT-01");       // idempotente
+            usuarios.asignarCircuito(op1, "MT-01");
             usuarios.asignarCircuito(op2, "MT-01");
             usuarios.asignarCircuito(op3, "MT-01");
-            usuarios.actualizar(op3, "OPERADOR", false);  // inactivo: no se le notifica
+            usuarios.actualizar(op3, "OPERADOR", false);
             usuarios.quitarCircuito(op1, "MT-02");
 
             assertEquals(List.of(new Asignacion(op1, "MT-01", "Comuna 2")), usuarios.asignacionesDe(op1));
@@ -174,8 +173,8 @@ class RepositoriosUsuariosBalanceTest {
         @Test
         void guardarYConsultarPorClase() {
             balance.guardarTransformadores(List.of(
-                    resultado("T-101", 1, 30_582.36, 29_516.12),     // 3,49 % NORMAL
-                    resultado("T-102", 1, 1_000.0, 850.0)));         // 15 % ALTO_RIESGO
+                    resultado("T-101", 1, 30_582.36, 29_516.12),
+                    resultado("T-102", 1, 1_000.0, 850.0)));
 
             assertEquals(2, balance.transformadores(null).size());
             List<ResultadoBalance> riesgo = balance.transformadores(ClaseRiesgo.ALTO_RIESGO);
@@ -223,7 +222,7 @@ class RepositoriosUsuariosBalanceTest {
             balance.reemplazarHallazgos(List.of(new Hallazgo(TipoHallazgo.TRANSFORMADOR, "T-102", 3, 6, 14.2)));
 
             assertThrows(ErrorPersistencia.class, () -> balance.reemplazarHallazgos(List.of(
-                    new Hallazgo(TipoHallazgo.TRANSFORMADOR, "T-101", 3, 4, 11.0))));   // racha de 2 meses (D-13)
+                    new Hallazgo(TipoHallazgo.TRANSFORMADOR, "T-101", 3, 4, 11.0))));
 
             assertEquals(1, balance.hallazgos().size(), "la transaccion se revirtio entera");
         }

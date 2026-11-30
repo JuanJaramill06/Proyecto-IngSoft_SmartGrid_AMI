@@ -10,11 +10,6 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * RNF-03: {@code /salud} responde 200 solo cuando el servicio esta listo de verdad: la base
- * responde y la topologia y el catalogo estan en memoria. Si no, 503 con el motivo. Lo usa
- * el healthcheck de Docker Compose (RF-39).
- */
 @RestController
 public class SaludController {
 

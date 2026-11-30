@@ -8,22 +8,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.LockSupport;
 
-/**
- * Separa CUANDO se envia de CUANTO tarda el envio (RF-14/RF-15, AC-05-1).
- *
- * <p>Antes, cada dispositivo enviaba de forma sincrona y despues dormia el intervalo
- * completo: el tiempo de respuesta del servidor se sumaba al intervalo y la tasa real caia
- * (-7 % a 24 msg/s, -46 % en la rafaga de 2.500 dg/s). Ahora:</p>
- * <ul>
- *   <li>quien genera (un hilo por dispositivo, o el lector del dataset) espera hasta un
- *       instante FIJO ({@link #esperarHasta}), calculado desde el inicio de la corrida, asi
- *       los retrasos no se acumulan;</li>
- *   <li>el envio HTTP (con sus reintentos) corre en un pool de {@code concurrencia} hilos: una
- *       respuesta lenta no frena al generador. Es un generador de carga de lazo abierto: la
- *       carga ofrecida no baja porque el sistema bajo prueba se ponga lento.</li>
- * </ul>
- * <p>La tasa real se mide con el instante en que cada envio arranco de verdad.</p>
- */
 public class Despachador {
 
     private final Emisor emisor;
@@ -48,7 +32,6 @@ public class Despachador {
         });
     }
 
-    /** Espera (sin consumir CPU) hasta el instante {@code nanoTime} indicado. */
     public static void esperarHasta(long instanteNanos) {
         long falta;
         while ((falta = instanteNanos - System.nanoTime()) > 0) {
@@ -59,7 +42,6 @@ public class Despachador {
         }
     }
 
-    /** Encola un envio; vuelve de inmediato. {@code comoEventoDeCampo}: va a /api/eventos. */
     public void enviar(Datagrama datagrama, boolean comoEventoDeCampo) {
         envios.execute(() -> {
             long arranque = System.nanoTime();
@@ -74,11 +56,6 @@ public class Despachador {
         });
     }
 
-    /**
-     * Espera a que terminen los envios pendientes y arma el reporte.
-     *
-     * @param esperaMaxima tope para los envios que quedaron en cola (p. ej. servidor caido)
-     */
     public ReporteCorrida terminar(double tasaPedida, long esperaMaxima, TimeUnit unidad) {
         envios.shutdown();
         try {
@@ -95,10 +72,6 @@ public class Despachador {
                 total, exitosos.get(), rechazados.get());
     }
 
-    /**
-     * n envios que arrancan cada 1/tasa ocupan n intervalos: el tramo entre el primer y el
-     * ultimo arranque mas un intervalo.
-     */
     private double tasaReal(long total, double tasaPedida) {
         if (total == 0) {
             return 0;

@@ -17,12 +17,6 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.Map;
 
-/**
- * CUC "Visualizar zonas asignadas", "Consultar detalle circuito" y "Visualizar estado de la
- * red" (spec 08 P1, RF-32/RF-35b/RF-35c). Todo se toma de la sesion ({@link ProxyProteccionApi}),
- * nunca de un parametro: un operador no puede pedir el panel de otra zona cambiando la URL
- * (AC-08-5).
- */
 @RestController
 public class PanelController {
 

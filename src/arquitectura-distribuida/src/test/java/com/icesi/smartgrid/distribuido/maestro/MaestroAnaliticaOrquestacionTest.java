@@ -46,14 +46,10 @@ class MaestroAnaliticaOrquestacionTest {
 
     @Test
     void unaTareaNoConfirmadaPorUnWorkerCaidoSeCompletaDeTodosModos() {
-        // RF-29/AC-07-3: simula que un worker tomo la tarea de T-101 y se cayo antes de
-        // confirmarla (nunca llama a addPartialResult). El resultado final debe tener
-        // exactamente una fila por transformador, sin perder ni duplicar nada.
         List<Tarea> tareas = List.of(tarea("T-101", 1, 0, 100), tarea("T-102", 1, 0, 200));
         ColaTrabajos cola = new ColaTrabajosEnMemoria(tareas, 10);
         ColaTrabajos.Entrega tomadaPorElWorkerQueMuere = cola.obtenerTarea();
         assertEquals("T-101", tomadaPorElWorkerQueMuere.tarea().transformerId());
-        // No se confirma: el worker "murio" con la tarea en la mano.
 
         List<ResultadoBalance> resultados = MaestroAnalitica.ejecutarConCola(cola, 2);
 

@@ -11,12 +11,6 @@ import org.springframework.stereotype.Component;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
-/**
- * Topologia en memoria del lado distribuido (equivalente al {@code ContextoRed} del monolito,
- * RF-13): el balance y la consolidacion por circuito la necesitan sin volver a consultar la
- * base por cada transformador. Si la base no esta disponible al arrancar, el servicio arranca
- * igual y {@code /salud} reintenta cargar en cada consulta.
- */
 @Component
 public class ContextoRed {
 
@@ -34,7 +28,6 @@ public class ContextoRed {
         intentarCargar();
     }
 
-    /** @return {@code true} si quedo cargada (ya lo estaba o se pudo cargar ahora) */
     public boolean intentarCargar() {
         if (topologia.get() != null) {
             return true;
@@ -48,7 +41,6 @@ public class ContextoRed {
         }
     }
 
-    /** {@code POST /api/admin/carga/listado-red}: relee la topologia despues de cargarla. */
     public void recargar() {
         TopologiaEnMemoria cargada = repositorioTopologia.cargar();
         topologia.set(cargada);

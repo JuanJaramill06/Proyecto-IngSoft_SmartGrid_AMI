@@ -15,7 +15,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** CUC "Iniciar sesion" y "Cerrar sesion" (spec 08 P0, RF-31/RF-31b, QAW-3). */
 @SpringBootTest
 @AutoConfigureMockMvc
 class AuthApiTest {
@@ -76,12 +75,10 @@ class AuthApiTest {
                             .content(login(nombre, "clave-mala")))
                     .andExpect(status().isUnauthorized());
         }
-        // El 5.o intento fallido bloquea la cuenta (QAW-3).
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content(login(nombre, "clave-mala")))
                 .andExpect(status().isUnauthorized());
 
-        // Ahora ni con la clave correcta entra: la cuenta quedo bloqueada.
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content(login(nombre, "clave-correcta")))
                 .andExpect(status().isUnauthorized());

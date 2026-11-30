@@ -42,17 +42,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * Balance anual del distribuido (repartido con maestro-analitica/worker-balance via ICE,
- * D-20/D-21, RF-22) contra PostgreSQL embebido, con los mismos datos y los mismos umbrales que
- * {@code BalanceAnualTest} del monolito: el mismo JSON, los mismos resultados (RF-13, AC-06-2,
- * AC-06-3 "el resultado queda consultable desde la API").
- *
- * <p>El maestro-analitica real ({@link ServicioAnaliticaIce}) y 3 worker-balance reales
- * ({@link ServidorWorker#ejecutarBucle}) corren colocados en el mismo proceso que la prueba,
- * sobre un {@link ObjectAdapter} sin red (sin IceGrid): la invocacion ICE es real, solo que sin
- * el salto de proceso/red, que ya prueba por separado {@code IceGridMaestroTest}.</p>
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 class BalanceAnualDistribuidoTest {
@@ -104,7 +93,6 @@ class BalanceAnualDistribuidoTest {
     private static boolean datosCargados;
     private static boolean analistaCreado;
 
-    /** ProxyProteccionApi exige sesion ANALISTA en /api/balance/* (RF-31/RF-35e). */
     private String tokenAnalista() throws Exception {
         if (!analistaCreado) {
             BaseDatosEmbebida.ejecutar("INSERT INTO usuario (nombre, hash_clave, rol) VALUES ('analista-balance', '"
@@ -122,10 +110,6 @@ class BalanceAnualDistribuidoTest {
         return peticion.header("Authorization", "Bearer " + token);
     }
 
-    /**
-     * T-301: macro 30 582,36 y medidores 29 516,12 kWh cada mes (3,49 %, el caso de referencia).
-     * T-302: 15 % de perdida en marzo, abril y mayo (hallazgo), 2 % el resto de meses con datos.
-     */
     @BeforeEach
     void cargarDatosUnaVez() {
         if (datosCargados) {
@@ -153,7 +137,6 @@ class BalanceAnualDistribuidoTest {
         datosCargados = true;
     }
 
-    /** Dos lecturas en el mes (primer y ultimo instante) cuya diferencia es la energia pedida. */
     private static void agregarMes(List<Datagrama> lote, int mes, String medidor, String trafo, double energia) {
         YearMonth ym = YearMonth.of(2025, mes);
         Instant inicio = ym.atDay(1).atStartOfDay().toInstant(ZoneOffset.UTC);
@@ -215,7 +198,6 @@ class BalanceAnualDistribuidoTest {
         List<JsonNode> riesgo = de(resultados("?clase=ALTO_RIESGO", token).get("transformadores"), "transformer_id", "T-302");
         assertEquals(List.of(3, 4, 5), riesgo.stream().map(r -> r.get("mes").asInt()).toList());
 
-        // MT-03 = T-301 + T-302: en marzo (30 582,36 + 1 000) - (29 516,12 + 850) = 1 216,24 kWh.
         JsonNode marzo = de(todo.get("circuitos"), "circuito_id", "MT-03").stream()
                 .filter(c -> c.get("mes").asInt() == 3).findFirst().orElseThrow();
         assertEquals(1_216.24, marzo.get("perdida_kwh").asDouble(), 1e-6);
@@ -225,7 +207,6 @@ class BalanceAnualDistribuidoTest {
         assertEquals(3, hallazgo.get(0).get("mes_inicio").asInt());
         assertEquals(5, hallazgo.get(0).get("mes_fin").asInt());
 
-        // Modo demo (RF-24b): solo T-301 en enero; no toca los hallazgos del ano completo.
         mvc.perform(con(post("/api/balance/ejecutar"), token).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"meses\":[1],\"transformadores\":[\"T-301\"]}"))
                 .andExpect(status().isAccepted());

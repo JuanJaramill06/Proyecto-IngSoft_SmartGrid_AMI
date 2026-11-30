@@ -14,26 +14,11 @@ import org.springframework.stereotype.Component;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
-/**
- * Topologia y catalogo de eventos en memoria, con el {@link Validador} armado sobre ellos.
- *
- * <ul>
- *   <li>RF-01b: se leen de la base una vez y cada datagrama se valida y enriquece sin
- *       consultar la base.</li>
- *   <li>RF-33: {@link #recargarCatalogo()} aplica un cambio del catalogo sin reiniciar.</li>
- *   <li>Si la base no esta disponible al arrancar, el servicio arranca igual y queda
- *       "no listo": {@code /salud} responde 503 y reintenta cargar en cada consulta.</li>
- * </ul>
- *
- * <p>El estado se cambia de una sola vez ({@link AtomicReference}): un datagrama nunca ve
- * la topologia nueva con el catalogo viejo a medias.</p>
- */
 @Component
 public class ContextoRed {
 
     private static final Logger LOG = LoggerFactory.getLogger(ContextoRed.class);
 
-    /** Foto consistente de lo cargado. */
     public record Estado(TopologiaEnMemoria topologia, CatalogoEventos catalogo, Validador validador) {
     }
 
@@ -51,7 +36,6 @@ public class ContextoRed {
         intentarCargar();
     }
 
-    /** @return {@code true} si quedo cargado (ya lo estaba o se pudo cargar ahora) */
     public boolean intentarCargar() {
         if (estado.get() != null) {
             return true;
@@ -65,7 +49,6 @@ public class ContextoRed {
         }
     }
 
-    /** Relee topologia y catalogo (p. ej. despues de cargar el listado de red). */
     public void recargarTodo() {
         TopologiaEnMemoria topologia = repositorioTopologia.cargar();
         CatalogoEventos catalogo = repositorioCatalogo.cargar();
@@ -75,7 +58,6 @@ public class ContextoRed {
                 catalogo.eventosActivos().size());
     }
 
-    /** RF-33: un cambio del catalogo se aplica sin reiniciar. */
     public void recargarCatalogo() {
         Estado actual = exigir();
         CatalogoEventos catalogo = repositorioCatalogo.cargar();
@@ -86,7 +68,6 @@ public class ContextoRed {
         return Optional.ofNullable(estado.get());
     }
 
-    /** Para el flujo de ingesta: falla si el servicio todavia no esta listo. */
     public Estado exigir() {
         Estado actual = estado.get();
         if (actual == null) {

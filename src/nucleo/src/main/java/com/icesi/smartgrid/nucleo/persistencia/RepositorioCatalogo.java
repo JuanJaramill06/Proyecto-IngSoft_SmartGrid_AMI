@@ -7,17 +7,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-/**
- * Catalogo de eventos administrable (tabla {@code catalogo_evento}; CUC "Administrar lista
- * de eventos" y "Consultar lista de eventos", RF-01c, RF-33).
- *
- * <p>{@link #cargar()} entrega el {@link CatalogoEventos} del dominio que usa el Validador.
- * Para que un cambio se aplique sin reiniciar (RF-33), quien administra llama a
- * {@link #guardar} y luego vuelve a {@link #cargar()} y reemplaza el catalogo en memoria.</p>
- */
 public class RepositorioCatalogo {
 
-    /** Una fila del catalogo, como la ve el administrador (GET/POST/PUT /api/catalogo-eventos). */
     public record EntradaCatalogo(String codigo, String descripcion, boolean esCritico, boolean activo) {
     }
 
@@ -38,7 +29,6 @@ public class RepositorioCatalogo {
         this.sql = sql;
     }
 
-    /** Catalogo vigente: codigos activos y, entre ellos, los criticos. */
     public CatalogoEventos cargar() {
         Set<String> activos = new LinkedHashSet<>();
         Set<String> criticos = new LinkedHashSet<>();
@@ -53,7 +43,6 @@ public class RepositorioCatalogo {
         return CatalogoEventos.de(activos, criticos);
     }
 
-    /** Todas las entradas, incluidas las inactivas. */
     public List<EntradaCatalogo> listar() {
         return sql.consultar(LISTAR, fila -> new EntradaCatalogo(
                 fila.getString("codigo"),
@@ -66,11 +55,6 @@ public class RepositorioCatalogo {
         return listar().stream().filter(e -> e.codigo().equals(codigo)).findFirst();
     }
 
-    /**
-     * Crea o modifica una entrada. Las reglas las aplica la base de datos (db/init.sql):
-     * codigo en mayusculas, un critico debe estar activo y NORMAL no se puede tocar; si se
-     * violan, lanza {@link ErrorPersistencia}.
-     */
     public void guardar(EntradaCatalogo entrada) {
         sql.actualizar(GUARDAR, s -> {
             s.setString(1, entrada.codigo());

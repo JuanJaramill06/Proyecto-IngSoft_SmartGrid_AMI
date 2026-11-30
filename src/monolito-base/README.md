@@ -60,7 +60,7 @@ Toda la API usa **snake_case**, igual que el contrato del datagrama (spec 01). L
 | `POST /api/balance/ejecutar` | CUC *Estimar balance y pérdidas*; corre en segundo plano. | 202 · 409 si ya hay una ejecución en curso |
 | `GET /api/balance/ejecucion` | Estado y costo de la última ejecución (tiempo, CPU, RAM). | 200 · 404 si nunca se ejecutó |
 | `GET /api/balance/resultados?clase=ALTO_RIESGO` | Resultados por transformador y circuito, y hallazgos. | 200 · 400 si la clase no existe |
-| `GET /operacion.html` | Consola de operación: inicio de sesión, zonas asignadas, mapa y alarmas en vivo (AC-04-1, CU-01); `/consola.html` redirige aquí. | página HTML |
+| `GET /operacion.html` | Consola de operación: inicio de sesión, zonas asignadas, mapa y alarmas en vivo (AC-04-1, CU-01). | página HTML |
 
 Mientras no entre la seguridad (tarea *aplicación P0*: login, roles y Proxy), el operador escribe su nombre al atender y elige sus circuitos con `?circuitos=`. Después, el nombre saldrá de su sesión y los circuitos de su `asignacion_zona`.
 

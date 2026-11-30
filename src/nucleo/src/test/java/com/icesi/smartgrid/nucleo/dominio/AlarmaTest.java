@@ -26,7 +26,6 @@ class AlarmaTest {
 
         assertEquals(EstadoAlarma.ATENDIDA, atendida.estado());
         assertEquals("op01", atendida.atendidaPor());
-        // la original no cambia (inmutabilidad)
         assertEquals(EstadoAlarma.NUEVA, nueva.estado());
     }
 

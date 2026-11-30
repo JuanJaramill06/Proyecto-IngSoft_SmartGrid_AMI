@@ -12,22 +12,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Corre los dispositivos simulados concurrentemente (docs/specs/05-simulador.md: cada
- * dispositivo es un nodo de borde SISD con su propia secuencia; la concurrencia viene de un
- * pool de hilos con varios dispositivos a la vez). Un medidor/macromedidor manda telemetria a
- * {@code /api/datagramas}; una terminal de campo manda eventos a {@code /api/eventos}
- * (RF-19b), siempre con un {@code event_code} distinto de NORMAL.
- *
- * <p>La tasa pedida (RF-14/15) es la del conjunto completo: se reparte por igual entre los
- * dispositivos, asi que cada uno sostiene {@code tasa / numDispositivos} mensajes por segundo
- * durante {@code duracion} segundos. Cada dispositivo envia en instantes fijos desde el inicio
- * (y desfasado de los demas para no disparar todos a la vez); el envio en si lo hace el
- * {@link Despachador}, asi que la lentitud del servidor no baja la tasa ofrecida (AC-05-1).</p>
- */
 public class OrquestadorSimulacion {
 
-    /** Margen para que terminen los envios en cola despues de la ultima generacion. */
     static final long ESPERA_FINAL_SEGUNDOS = 120;
 
     private final List<GeneradorDispositivo> dispositivos;
@@ -60,7 +46,6 @@ public class OrquestadorSimulacion {
             for (int i = 0; i < dispositivos.size(); i++) {
                 GeneradorDispositivo dispositivo = dispositivos.get(i);
                 int indice = i;
-                // Desfase uniforme: el dispositivo i arranca i/N de su intervalo despues del inicio.
                 long desfaseNanos = intervaloNanos / dispositivos.size() * indice;
                 tareas.add(generadores.submit(() -> correrDispositivo(dispositivo, indice, mensajesPorDispositivo,
                         inicioNanos + desfaseNanos, intervaloNanos, despachador)));

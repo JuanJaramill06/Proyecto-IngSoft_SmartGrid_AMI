@@ -9,17 +9,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Resultados del balance de energia (spec 06; CUC "Persistir resultados de balance y
- * perdidas" y "Consultar resultados"; RF-20, RF-24).
- *
- * <p>Volver a ejecutar el analisis reemplaza los resultados anteriores (upsert por
- * transformador/circuito y mes), asi el monolito y el distribuido pueden correr uno despues
- * del otro sobre la misma base y compararse (AC-06-2).</p>
- */
 public class RepositorioBalance {
 
-    /** Fuga o hurto continuo (D-13): una racha de >= 3 meses en ALTO_RIESGO. */
     public record Hallazgo(TipoHallazgo tipo, String entidadId, int mesInicio, int mesFin, Double perdidaPctMedia) {
 
         public int meses() {
@@ -29,17 +20,9 @@ public class RepositorioBalance {
 
     public enum TipoHallazgo { TRANSFORMADOR, CIRCUITO }
 
-    /** Una medicion mensual, ya ordenada por mes, para {@link #detectarRachas}. */
     public record Medicion(int mes, ClaseRiesgo clase, double perdidaPct) {
     }
 
-    /**
-     * D-13: racha de >= 3 meses CONSECUTIVOS en ALTO_RIESGO (un hueco o un mes NORMAL la
-     * corta). Unica implementacion de la regla (D-05, "misma logica en las dos arquitecturas"):
-     * antes estaba triplicada (aqui simplificada en {@code CalculadorBalance.esCriticoContinuo},
-     * en {@code MaestroAnalitica} y en el {@code ServicioBalance} del monolito, cada una por su
-     * lado); el monolito y el distribuido llaman a esta misma.
-     */
     public static List<Hallazgo> detectarRachas(TipoHallazgo tipo, String entidadId, List<Medicion> ordenadas) {
         List<Hallazgo> hallazgos = new java.util.ArrayList<>();
         Integer inicio = null;
@@ -98,8 +81,6 @@ public class RepositorioBalance {
         this.sql = sql;
     }
 
-    // ------------------------------------------------------------------ escritura
-
     public void guardarTransformadores(Collection<ResultadoBalance> resultados) {
         sql.lote(GUARDAR_TRANSFORMADOR, resultados, (s, r) -> {
             s.setString(1, r.transformerId());
@@ -124,7 +105,6 @@ public class RepositorioBalance {
         });
     }
 
-    /** Reemplaza todos los hallazgos por los de la ultima ejecucion, en una transaccion. */
     public void reemplazarHallazgos(Collection<Hallazgo> hallazgos) {
         sql.enTransaccion(() -> {
             sql.actualizar("DELETE FROM hallazgo_critico");
@@ -143,9 +123,6 @@ public class RepositorioBalance {
         });
     }
 
-    // ------------------------------------------------------------------ consulta (GET /api/balance/resultados)
-
-    /** Resultados por transformador y mes; con {@code clase} no nula, solo esa clase. */
     public List<ResultadoBalance> transformadores(ClaseRiesgo clase) {
         return sql.consultar("SELECT transformer_id, mes, energia_macro, energia_medidores, perdida_kwh, perdida_pct, clase "
                 + "FROM balance_mensual WHERE (?::text IS NULL OR clase = ?) ORDER BY transformer_id, mes", s -> {
@@ -162,7 +139,6 @@ public class RepositorioBalance {
                         ClaseRiesgo.valueOf(fila.getString("clase"))));
     }
 
-    /** Mapa (RF-32): la clase vigente de cada transformador es la de su mes mas reciente calculado. */
     public Map<String, ClaseRiesgo> clasesVigentes() {
         List<String[]> filas = sql.consultar(
                 "SELECT DISTINCT ON (transformer_id) transformer_id, clase FROM balance_mensual "

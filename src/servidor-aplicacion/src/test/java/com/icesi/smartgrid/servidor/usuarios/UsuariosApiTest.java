@@ -21,11 +21,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * CUC "Administrar roles, usuarios y permisos" y "Asignar circuitos y zonas" (spec 08 P1),
- * ya detras de {@code ProxyProteccionApi} (RF-31/RF-35e): cada prueba inicia sesion con el
- * rol que le exige su endpoint antes de llamarlo.
- */
 @SpringBootTest
 @AutoConfigureMockMvc
 class UsuariosApiTest {
@@ -41,7 +36,6 @@ class UsuariosApiTest {
     @Autowired
     private ObjectMapper json;
 
-    /** Crea un usuario directo en la base (igual que lo haria un ADMIN ya existente) y devuelve su token. */
     private String token(String nombre, String clave, String rol) throws Exception {
         BaseDatosEmbebida.ejecutar("INSERT INTO usuario (nombre, hash_clave, rol) VALUES ('" + nombre + "', '"
                 + new BCryptPasswordEncoder().encode(clave) + "', '" + rol + "')");
@@ -144,7 +138,6 @@ class UsuariosApiTest {
                 .andExpect(jsonPath("$[0].circuito_id").value("MT-01"))
                 .andExpect(jsonPath("$[0].zona").value("Comuna 2"));
 
-        // "mia" se toma de la sesion de quien llama (RF-31), no de un parametro.
         mvc.perform(con(get("/api/asignaciones/mia"), bruno))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].circuito_id").value("MT-01"));

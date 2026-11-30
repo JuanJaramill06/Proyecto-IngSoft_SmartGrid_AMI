@@ -17,11 +17,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * El contrato Slice (smartgrid.ice) funciona con el runtime ICE 3.7: un adapter real en TCP
- * local y los proxies generados. Comprueba que el struct Datagrama (contrato R12) y la
- * Respuesta (codigos de RF-04) viajan intactos, twoway y oneway.
- */
 class ContratoIceTest {
 
     private Communicator servidor;
@@ -32,7 +27,6 @@ class ContratoIceTest {
     void levantarAdapter() {
         servidor = Util.initialize();
         cliente = Util.initialize();
-        // Puerto 0: el sistema operativo elige uno libre.
         adapter = servidor.createObjectAdapterWithEndpoints("Prueba", "tcp -h 127.0.0.1 -p 0");
         adapter.activate();
     }
@@ -89,7 +83,6 @@ class ContratoIceTest {
     void elDatagramaViajaSinCambiosDentroDeLecturaValidada() throws InterruptedException {
         BlockingQueue<LecturaValidada> recibidas = new ArrayBlockingQueue<>(1);
         ConsumidorLecturas consumidor = (lectura, actual) -> recibidas.add(lectura);
-        // Oneway, como la publicacion en IceStorm: el emisor no espera respuesta (13 §5).
         ConsumidorLecturasPrx proxy = ConsumidorLecturasPrx.uncheckedCast(
                 cliente.stringToProxy(publicar(consumidor, "consumidor-lecturas"))).ice_oneway();
 
@@ -112,7 +105,6 @@ class ContratoIceTest {
         ConsumidorCriticosPrx proxy = ConsumidorCriticosPrx.checkedCast(
                 cliente.stringToProxy(publicar(caido, "consumidor-criticos")));
 
-        // Reliable Messaging (13 §6): si el destino falla, el emisor se entera (no es "dispara y olvida").
         org.junit.jupiter.api.Assertions.assertThrows(com.zeroc.Ice.UnknownException.class, () -> proxy.enviarCritico(
                 new LecturaValidada(datagrama(), "MT-01", "Comuna 2", "TELEMETRIA", "")));
     }

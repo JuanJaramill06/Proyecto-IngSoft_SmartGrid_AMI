@@ -5,17 +5,11 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import java.io.IOException;
 import java.util.Set;
 
-/**
- * Observer (Sesion 26), participante {@code Observer}: la conexion SSE de un operador.
- * Si se cierra, expira o falla al escribir, se quita del sujeto (evita <i>lapsed listeners</i>,
- * spec 13 §2).
- */
 public class SesionOperadorSSE implements IObs {
 
     private final SseEmitter emisor;
     private final Set<String> circuitos;
 
-    /** @param circuitos vacio = todos los circuitos */
     public SesionOperadorSSE(SseEmitter emisor, Set<String> circuitos, ISub sujeto) {
         this.emisor = emisor;
         this.circuitos = Set.copyOf(circuitos);
@@ -35,16 +29,10 @@ public class SesionOperadorSSE implements IObs {
         }
     }
 
-    /**
-     * Si el cliente ya se fue, el contenedor puede haber cerrado la conexion por su cuenta y
-     * completeWithError tambien falla ("AsyncContext after an error had occurred"). Ese error
-     * no le importa a nadie: la sesion se descarta igual.
-     */
     private void cerrarSinPropagar(Exception causa) {
         try {
             emisor.completeWithError(causa);
         } catch (RuntimeException yaCerrada) {
-            // la conexion ya estaba cerrada; nada mas que hacer
         }
     }
 

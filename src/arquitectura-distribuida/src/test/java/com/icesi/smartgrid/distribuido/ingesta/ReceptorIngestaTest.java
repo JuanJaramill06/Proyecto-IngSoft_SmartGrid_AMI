@@ -25,12 +25,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Receptor sin red: Proxy de proteccion (13 §1) + servicio real (validar, enriquecer, entregar). */
 class ReceptorIngestaTest {
 
     private static final Instant AHORA = Instant.parse("2025-03-15T10:00:00Z");
 
-    /** Entrega en memoria: registra a donde fue cada lectura. */
     private static final class EntregaFalsa implements Entrega {
         final List<LecturaValidada> lecturas = new CopyOnWriteArrayList<>();
         final List<LecturaValidada> criticos = new CopyOnWriteArrayList<>();
@@ -86,7 +84,6 @@ class ReceptorIngestaTest {
 
         @Test
         void sinCredencialEs401YElOriginalNoSeEjecuta() {
-            // AC-13-1: peticion sin credencial -> 401 y el Original no corre (prueba con contador).
             Respuesta sinClave = receptor.enviarDatagrama("", normal());
             Respuesta claveEquivocada = receptor.enviarDatagrama("adivinanza", normal());
 
@@ -99,7 +96,6 @@ class ReceptorIngestaTest {
 
         @Test
         void laClaveDebeSerDelTipoDeDispositivoQueDiceSer() {
-            // Un medidor con la clave de macromedidor no pasa, aunque la clave exista.
             assertEquals(401, receptor.enviarDatagrama("clave-macro", normal()).codigo);
             assertEquals(202, receptor.enviarDatagrama("clave-sm", normal()).codigo);
             assertEquals(401, receptor.enviarDatagrama("clave-sm",
@@ -123,10 +119,6 @@ class ReceptorIngestaTest {
             assertEquals(401, sinClaves.enviarDatagrama("cualquiera", normal()).codigo);
         }
 
-        /**
-         * Sin meter_id no hay nada que autenticar: el motivo real (RF-01, "meter_id es
-         * obligatorio") no debe quedar escondido detras de un 401, sin importar la clave.
-         */
         @Test
         void sinMeterIdPasaAlOriginalQueDa400NoUnaCredencialInvalida() {
             Datagrama sinMeterId = datagrama("", "T-101", "2025-03-15T09:59:30", 119.6, "NORMAL");
@@ -189,8 +181,6 @@ class ReceptorIngestaTest {
                     datagrama("SM-0001", "T-999", "2025-03-15T09:59:30Z", 500, "INVENTADO"));
 
             assertEquals(400, r.codigo);
-            // 4 motivos: transformer_id, voltage_rms, event_code, y SM-0001 (real, de otro
-            // transformador) tampoco pertenece a T-999 (RF-01).
             assertEquals(4, r.motivos.length, String.join(" | ", r.motivos));
             assertTrue(entrega.lecturas.isEmpty() && entrega.criticos.isEmpty());
         }

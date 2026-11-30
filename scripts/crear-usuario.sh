@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# Crea (o actualiza la clave de) un usuario directo en la base, sin pasar por la API: hace
-# falta para el primer ADMIN, porque todos los demas endpoints de usuarios ya exigen una
-# sesion ADMIN (RF-31, D-32) y "el primer ADMIN lo crea un script" (comentario de
-# db/init.sql). El hash lo calcula pgcrypto (crypt/gen_salt('bf')), no la aplicacion.
-#
-#   bash scripts/crear-usuario.sh despliegue/monolito admin "una-clave-larga" ADMIN
-#   bash scripts/crear-usuario.sh despliegue/distribuido admin "una-clave-larga" ADMIN
 source "$(dirname "$0")/comun.sh"
 
 [[ $# -eq 4 ]] || fallo "uso: crear-usuario.sh <carpeta-despliegue> <nombre> <clave> <rol>"

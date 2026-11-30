@@ -70,7 +70,6 @@ class MaestroAnaliticaHallazgosTest {
 
     @Test
     void unHuecoDeMesesCortaLaRachaAunqueAmbosLadosSeanAltoRiesgo() {
-        // mes 3 no tiene datos (p. ej. ese transformador no tuvo lectura del macro ese mes).
         List<ResultadoMes> meses = List.of(
                 mesConTransformador(1, balance("T-101", 1, ClaseRiesgo.ALTO_RIESGO, 12)),
                 mesConTransformador(2, balance("T-101", 2, ClaseRiesgo.ALTO_RIESGO, 14)),

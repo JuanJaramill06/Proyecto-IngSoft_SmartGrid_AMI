@@ -7,7 +7,6 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** RNF-02: sin SMARTGRID_DB_PASSWORD debe fallar claro al arrancar, no al primer SELECT. */
 class FuenteDatosTest {
 
     @Test
@@ -30,6 +29,6 @@ class FuenteDatosTest {
                 "SMARTGRID_DB_NAME", "smartgrid", "SMARTGRID_DB_USER", "usuario",
                 "SMARTGRID_DB_PASSWORD", "secreta"));
 
-        assertTrue(fuente.toString() != null); // smoke: no lanza construyendo
+        assertTrue(fuente.toString() != null);
     }
 }

@@ -9,7 +9,6 @@ import org.springframework.context.annotation.Configuration;
 import java.util.EnumMap;
 import java.util.Map;
 
-/** Lee las claves de dispositivo de las mismas variables de entorno que el distribuido (RF-13). */
 @Configuration
 public class ConfiguracionClavesDispositivo {
 

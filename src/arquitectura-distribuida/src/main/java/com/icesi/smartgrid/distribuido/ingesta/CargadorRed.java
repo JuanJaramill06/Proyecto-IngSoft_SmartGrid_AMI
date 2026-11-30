@@ -9,12 +9,6 @@ import com.icesi.smartgrid.nucleo.persistencia.RepositorioTopologia;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
-/**
- * Topologia y catalogo del receptor, en memoria (RF-01b), leidos con los repositorios de
- * {@code nucleo}. {@link #recargar()} reemplaza todo de una vez: asi un cambio del catalogo o
- * del listado de red se aplica sin reiniciar (RF-33). ServidorReceptor lo recarga
- * periodicamente.
- */
 public class CargadorRed implements Supplier<ServicioIngestaReal.Red> {
 
     private final RepositorioTopologia topologia;
@@ -34,7 +28,6 @@ public class CargadorRed implements Supplier<ServicioIngestaReal.Red> {
         return nueva;
     }
 
-    /** La red vigente; falla si todavia no se pudo cargar nunca. */
     @Override
     public ServicioIngestaReal.Red get() {
         ServicioIngestaReal.Red red = actual.get();

@@ -25,7 +25,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Los servants del consumidor por ICE real (adapter local): reparto entre replicas y criticos twoway. */
 class ConsumidorIceTest {
 
     private static EmbeddedPostgres postgres;
@@ -72,7 +71,6 @@ class ConsumidorIceTest {
                 new ExtractorDatagrama(l -> replica1.add(l.datagrama.meterId), 1, 2)));
         adapter.activate();
 
-        // Como IceStorm: las DOS replicas reciben TODAS las lecturas.
         List<String> medidores = IntStream.rangeClosed(1, 200).mapToObj(i -> String.format("SM-%04d", i)).toList();
         for (String m : medidores) {
             LecturaValidada l = lectura(m, "2025-03-15T10:00:00Z", "NORMAL", "T-101");
@@ -103,10 +101,9 @@ class ConsumidorIceTest {
 
         LecturaValidada critico = lectura("SM-0009", "2025-03-15T10:00:30Z", "LAST_GASP", "T-101");
         consumidor.enviarCritico(critico);
-        consumidor.enviarCritico(critico);   // reenvio del emisor: sin efecto
+        consumidor.enviarCritico(critico);
 
         assertEquals(1L, sql.consultar("SELECT count(*) FROM alarma WHERE meter_id = 'SM-0009'", f -> f.getLong(1)).get(0));
-        // Transformador inexistente: la transaccion falla y el emisor RECIBE la falla (sigue PENDIENTE alla).
         assertThrows(com.zeroc.Ice.UnknownException.class, () -> consumidor.enviarCritico(
                 lectura("SM-0010", "2025-03-15T10:00:30Z", "LAST_GASP", "T-999")));
         adapter.destroy();

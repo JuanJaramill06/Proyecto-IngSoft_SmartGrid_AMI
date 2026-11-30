@@ -23,26 +23,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-/**
- * {@code maestro-analitica} (13 §9): createTasks/getTask/addPartialResult/processPartialResult,
- * mas la corrida de varios meses, los hallazgos de fuga/hurto continuo (D-13) y la persistencia
- * de resultados ({@code escritor-resultados}).
- *
- * <p>Las fuentes de datos ({@code cargador-listado-red} = {@code RepositorioTopologia},
- * {@code lector-historico} = {@code RepositorioLecturas}) ya existen en {@code nucleo}
- * (propiedad de B); el Maestro solo las consume, no las reimplementa.</p>
- */
 public final class MaestroAnalitica {
 
     private MaestroAnalitica() {
     }
 
-    /**
-     * RF-28: una tarea autocontenida por transformador, con su macro y sus medidores de ese
-     * mes. Un transformador sin lectura de su macromedidor en el mes no tiene como calcularse
-     * (no hay energia inyectada de referencia) y se omite: {@code processPartialResult} lo
-     * reporta aparte en vez de fallar toda la corrida.
-     */
     public static List<Tarea> crearTareas(int mes, List<ExtremosMedidor> extremosDelMes) {
         Map<String, List<ExtremosMedidor>> porTransformador = new LinkedHashMap<>();
         for (ExtremosMedidor extremo : extremosDelMes) {
@@ -67,17 +52,6 @@ public final class MaestroAnalitica {
         return tareas;
     }
 
-    /**
-     * {@code getTask}/{@code addPartialResult}/{@code processPartialResult} (13 §9): lanza
-     * {@code numWorkers} hilos de {@code worker-balance} contra una {@link ColaTrabajos}
-     * compartida, espera a que se procesen todas (reasignando las que un worker no confirme,
-     * RF-29) y consolida por circuito ({@code consolidador-circuitos}, el <i>reduce</i> que la
-     * dependencia cruzada entre transformadores de un mismo circuito saca de los workers).
-     *
-     * @param plazoReasignacionMs cuanto espera una tarea entregada sin confirmar antes de
-     *                            volver a la cola (RF-29); corto en pruebas, mas holgado en
-     *                            produccion
-     */
     public static ResultadoMes ejecutarMes(int mes, List<Tarea> tareas, int numWorkers,
                                             TopologiaEnMemoria topologia, long plazoReasignacionMs) {
         ColaTrabajos cola = new ColaTrabajosEnMemoria(tareas, plazoReasignacionMs);
@@ -85,12 +59,6 @@ public final class MaestroAnalitica {
         return new ResultadoMes(mes, resultados, consolidarPorCircuito(mes, resultados, topologia));
     }
 
-    /**
-     * La parte de {@code ejecutarMes} que lanza los workers contra una cola ya construida, sin
-     * consolidar por circuito. Separado para que las pruebas de RF-29/AC-07-3 puedan preparar
-     * la {@link ColaTrabajos} a mano (por ejemplo, tomar una entrega y no confirmarla, como si
-     * ese worker se hubiera caido) antes de lanzar la corrida real.
-     */
     static List<ResultadoBalance> ejecutarConCola(ColaTrabajos cola, int numWorkers) {
         if (numWorkers <= 0) {
             throw new IllegalArgumentException("numWorkers debe ser mayor que 0");
@@ -102,8 +70,6 @@ public final class MaestroAnalitica {
             workers.add(pool.submit(() -> new WorkerBalance().ejecutar(cola, resultados::add)));
         }
 
-        // El Maestro vigila mientras falte trabajo: reasigna lo que vencio sin confirmar
-        // (RF-29) hasta que la cola quede vacia; los workers vivos siguen pidiendo tarea.
         while (cola.quedanTareas()) {
             cola.reasignarVencidas();
             dormirBreve();
@@ -113,11 +79,6 @@ public final class MaestroAnalitica {
         return List.copyOf(resultados);
     }
 
-    /**
-     * {@code consolidador-circuitos}: agrupa los resultados por transformador en su circuito.
-     * Visible al paquete: {@code ServicioAnaliticaIce} la reusa cuando los workers son externos
-     * (ICE) y ella misma arma la lista de {@link ResultadoBalance} via {@code confirmarParcial}.
-     */
     static List<ResultadoBalanceCircuito> consolidarPorCircuito(int mes, List<ResultadoBalance> resultados,
                                                                   TopologiaEnMemoria topologia) {
         Map<String, List<ResultadoBalance>> porCircuito = new LinkedHashMap<>();
@@ -154,26 +115,12 @@ public final class MaestroAnalitica {
         }
     }
 
-    // ------------------------------------------------------------------ RF-24/D-13: varios meses
-
-    /**
-     * Corre el balance distribuido de cada mes de {@code meses} (RF-22: el equivalente
-     * distribuido del recorrido secuencial del monolito) y calcula los hallazgos de fuga/hurto
-     * continuo (D-13) sobre el conjunto. {@code lector-historico} ({@link RepositorioLecturas})
-     * trae los extremos de cada mes; no hace falta traer las ~86 400 lecturas por medidor a la
-     * JVM (ya lo resuelve esa consulta, ver su javadoc).
-     */
     public static ResultadoAnio ejecutarAnio(int anio, List<Integer> meses, RepositorioLecturas lecturas,
                                               int numWorkers, TopologiaEnMemoria topologia,
                                               long plazoReasignacionMs) {
         return ejecutarAnio(anio, meses, lecturas, numWorkers, topologia, plazoReasignacionMs, Set.of());
     }
 
-    /**
-     * RF-24b (modo demo, API 08): {@code filtroTransformadores} vacio corre el ano completo;
-     * no vacio limita cada mes a esos transformadores, igual que {@code Solicitud} en
-     * {@code servidor-aplicacion}/monolito.
-     */
     public static ResultadoAnio ejecutarAnio(int anio, List<Integer> meses, RepositorioLecturas lecturas,
                                               int numWorkers, TopologiaEnMemoria topologia,
                                               long plazoReasignacionMs, Set<String> filtroTransformadores) {
@@ -189,7 +136,6 @@ public final class MaestroAnalitica {
         return new ResultadoAnio(resultadosPorMes, calcularHallazgos(resultadosPorMes));
     }
 
-    /** Visible al paquete para que las pruebas cubran los hallazgos sin necesitar una base. */
     static List<Hallazgo> calcularHallazgos(List<ResultadoMes> resultadosPorMes) {
         List<Hallazgo> hallazgos = new ArrayList<>();
         hallazgos.addAll(hallazgosDeTransformadores(resultadosPorMes));

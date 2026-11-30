@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Detiene el monolito. Por defecto CONSERVA los datos (volumen de PostgreSQL).
-#
-#   bash scripts/monolito/parar.sh                 # detener, conservando la base
-#   bash scripts/monolito/parar.sh --borrar-datos  # detener y borrar la base (pide confirmacion)
 source "$(dirname "$0")/../comun.sh"
 
 DESPLIEGUE="$RAIZ/despliegue/monolito"

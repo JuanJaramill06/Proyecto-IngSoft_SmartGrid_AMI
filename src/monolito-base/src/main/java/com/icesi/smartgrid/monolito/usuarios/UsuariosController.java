@@ -18,12 +18,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/**
- * CUC "Administrar roles, usuarios y permisos" (spec 08 P1, RF-31): alta y edicion de
- * usuarios. El hash de la clave se calcula aqui con BCrypt antes de pasarla a
- * {@code nucleo} (que no conoce librerias de seguridad, ver {@link RepositorioUsuarios});
- * ni la clave ni el hash se devuelven en ninguna respuesta.
- */
 @RestController
 public class UsuariosController {
 

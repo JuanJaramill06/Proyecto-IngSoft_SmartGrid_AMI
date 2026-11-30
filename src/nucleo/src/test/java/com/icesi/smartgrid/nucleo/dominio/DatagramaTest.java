@@ -56,7 +56,6 @@ class DatagramaTest {
                 () -> Datagrama.deContrato("SM-0001", "T-101", AHORA, 119.6, 0.863, 4411.13, null));
     }
 
-    /** AC-01-2: reenviar el mismo datagrama 2 veces debe dejar 1 sola fila (misma clave de idempotencia). */
     @Test
     void claveIdempotenciaEsIgualParaElMismoMeterIdYTimestamp() {
         Datagrama primero = Datagrama.deContrato("SM-0001", "T-101", AHORA, 119.6, 0.863, 4411.13, CatalogoEventos.NORMAL);

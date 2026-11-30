@@ -15,22 +15,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * Proxy (Protection Proxy, 13 S1), participante {@code Proxy} del lado {@code servidor-aplicacion}
- * (el de {@code receptor-datagramas} para dispositivos es {@code ProxyProteccionIngesta}, aparte):
- * exige sesion (RF-31) y el permiso del rol en {@code rol_permiso} (RF-35e) antes de llegar al
- * {@code Original} (el controlador). Las rutas que no aparecen en {@link #REGLAS} quedan
- * publicas (p. ej. {@code /salud}, {@code /api/auth/*}).
- *
- * <p>Atributo que deja en la peticion para quien lo necesite (p. ej. "mi" zona en
- * {@code AsignacionesController}): {@value #ATRIBUTO_SESION}.</p>
- */
 @Component
 public class ProxyProteccionApi implements HandlerInterceptor {
 
     public static final String ATRIBUTO_SESION = "sesion";
 
-    /** Metodo + patron (AntPathMatcher) -> permiso exigido en {@code rol_permiso} (db/init.sql). */
     private record Regla(String metodo, String patron, String permiso) {
     }
 
@@ -85,8 +74,6 @@ public class ProxyProteccionApi implements HandlerInterceptor {
         }
         Optional<String> token = token(peticion.getHeader("Authorization"));
         if (token.isEmpty() && RUTA_STREAM.equals(peticion.getRequestURI())) {
-            // EventSource (SSE) del navegador no puede mandar encabezados: solo para el stream
-            // de alarmas se acepta el token como parametro ?token=...
             token = Optional.ofNullable(peticion.getParameter("token")).filter(t -> !t.isBlank());
         }
         Optional<SesionActiva> sesion = token.flatMap(sesiones::porToken);

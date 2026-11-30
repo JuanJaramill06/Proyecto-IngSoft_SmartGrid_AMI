@@ -1,13 +1,4 @@
 #!/usr/bin/env bash
-# Lote completo de metricas (docs/specs/09): distribuido y luego monolito, mismos escenarios,
-# misma semilla. Pensado para correr con nohup (el SSH al laboratorio se corta):
-#
-#   nohup bash scripts/metricas/lote.sh > resultados/lote.log 2>&1 < /dev/null &
-#
-# Escenarios (duraciones recortadas por el tiempo disponible el dia de la entrega):
-#   E1        carga sostenida 24 dg/s, 180 s            (latencia base, exito)
-#   E2-250/1000/2500  escalera de rafaga, 60 s cada uno  (throughput, rechazo, perdida)
-#   E4        solo distribuido: 24 dg/s 120 s, consumidor-0 caido 10 s a los 30 s (AC-07-2)
 set -uo pipefail
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$RAIZ"

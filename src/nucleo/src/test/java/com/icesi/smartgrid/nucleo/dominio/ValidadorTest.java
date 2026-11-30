@@ -152,8 +152,6 @@ class ValidadorTest {
         assertTrue(validador().validar(datagrama).isEmpty());
     }
 
-    // --- AC-01-1: set de 30 casos invalidos (100% deben rechazarse), casos 1-16:
-    // meter_id, transformer_id y timestamp.
     private static Stream<Arguments> casos1a8DeAC011() {
         return Stream.of(
                 Arguments.of("01-meter_id muy corto", "SM-1"),
@@ -223,7 +221,6 @@ class ValidadorTest {
 
     @Test
     void unMedidorRealPeroDeOtroTransformadorSeRechaza() {
-        // SM-0001 es real, pero de T-101, no de T-102.
         Datagrama datagrama = Datagrama.deContrato("SM-0001", "T-102", AHORA, 119.6, 0.863, 4411.13, CatalogoEventos.NORMAL);
         List<String> errores = validadorConTopologiaReal().validar(datagrama);
         assertEquals(1, errores.size());
@@ -232,7 +229,6 @@ class ValidadorTest {
 
     @Test
     void unTerminalDeCampoNoNecesitaMedidorRegistrado() {
-        // TERM-xxx no tiene fila en medidor (no es un medidor fijo): no aplica esta regla.
         Datagrama datagrama = Datagrama.deContrato("TERM-001", "T-101", AHORA, 119.6, 0.863, 4411.13, CatalogoEventos.NORMAL);
         assertEquals(List.of(), validadorConTopologiaReal().validar(datagrama));
     }
@@ -254,7 +250,6 @@ class ValidadorTest {
         assertTrue(errores.get(0).contains("futuro"));
     }
 
-    // --- AC-01-1, casos 17-30: voltage_rms, active_power, cumulative_kwh y event_code.
     private static Stream<Arguments> casos17a20DeAC011() {
         return Stream.of(
                 Arguments.of("17-voltage_rms levemente negativo", -0.1),
@@ -353,11 +348,6 @@ class ValidadorTest {
         assertTrue(!validador().esCritico(datagrama));
     }
 
-    /**
-     * AC-01-3: un evento critico se identifica como tal en <= 1 ms de CPU de dominio.
-     * Se mide tiempo de pared (no hay I/O ni concurrencia en esCritico, asi que es una cota
-     * razonable); se calienta la JVM antes de medir para que el JIT ya haya compilado el metodo.
-     */
     @Test
     void esCriticoClasificaUnEventoCriticoEnMenosDeUnMilisegundo() {
         Validador validador = validador();
@@ -375,11 +365,6 @@ class ValidadorTest {
         assertTrue(duracionNs <= 1_000_000, "esCritico tardo " + duracionNs + " ns (limite 1 ms, AC-01-3)");
     }
 
-    /**
-     * Caso limite: la topologia aun no se cargo (arranque del sistema, antes de
-     * "Cargar listado red"). Ningun transformer_id existe todavia, asi que todo datagrama,
-     * aunque tenga formato valido, se rechaza por topologia vacia y no se bloquea el sistema.
-     */
     @Test
     void conTopologiaVaciaNingunTransformerIdExisteAunConFormatoValido() {
         Topologia topologiaVacia = transformerId -> false;

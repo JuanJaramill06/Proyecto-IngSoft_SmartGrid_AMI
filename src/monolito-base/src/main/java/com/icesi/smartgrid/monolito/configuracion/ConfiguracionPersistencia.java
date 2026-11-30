@@ -14,11 +14,6 @@ import org.springframework.context.annotation.Configuration;
 
 import javax.sql.DataSource;
 
-/**
- * Conecta los repositorios de {@code nucleo/persistencia} (sin Spring) con el DataSource
- * que arma Spring Boot. Todos comparten el mismo {@link EjecutorSql}, asi una
- * {@code enTransaccion(...)} abarca lectura, evento, estado y alarma (RF-10).
- */
 @Configuration
 public class ConfiguracionPersistencia {
 

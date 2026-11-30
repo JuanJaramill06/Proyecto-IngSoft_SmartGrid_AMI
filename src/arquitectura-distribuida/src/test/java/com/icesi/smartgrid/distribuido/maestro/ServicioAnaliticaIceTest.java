@@ -19,11 +19,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@link ServicioAnaliticaIce} contra PostgreSQL embebido (mismo patron que
- * {@link MaestroAnaliticaIntegracionTest}): el servant tal como lo invocaria un worker-balance
- * externo por ICE (sin levantar IceGrid real; eso lo cubre la prueba de integracion de 07/13 §4).
- */
 class ServicioAnaliticaIceTest {
 
     private static final int ANIO = 2025;
@@ -89,8 +84,6 @@ class ServicioAnaliticaIceTest {
 
     @Test
     void unTransformadorSinMacromedidorSeCuentaComoSinDatos() throws InterruptedException {
-        // T-102 tiene un medidor normal pero NINGUN macromedidor ese mes: crearTareas lo omite
-        // (no hay energia inyectada de referencia); antes se perdia sin avisar en ningun lado.
         sql.actualizar("INSERT INTO circuito (id, nombre, zona) VALUES ('C-1', 'Circuito 1', 'norte')");
         sql.actualizar("INSERT INTO transformador (id, nombre, circuito_id, lat, lon, zona) VALUES "
                 + "('T-102', 'T102', 'C-1', 3.3, -76.5, 'norte')");
@@ -134,7 +127,7 @@ class ServicioAnaliticaIceTest {
     @Test
     void unaTareaReasignadaPorLentitudNoDuplicaElResultadoSiElOriginalTerminaDespues() throws InterruptedException {
         cargarUnTransformador("T-101", "SM-0001", 10_000, 9_700);
-        ServicioAnaliticaIce servant = servant(50); // plazo corto: se reasigna rapido
+        ServicioAnaliticaIce servant = servant(50);
 
         servant.ejecutarAnio(ANIO, new int[] {1}, new String[0], null);
 
@@ -142,13 +135,11 @@ class ServicioAnaliticaIceTest {
         Tarea tarea = ConversionAnalitica.deIce(primeraEntrega.tarea);
         var resultado = new WorkerBalance().procesarTarea(tarea);
 
-        // El worker "lento" no confirma a tiempo: el maestro reasigna la misma tarea (RF-29).
         Thread.sleep(200);
         RespuestaTarea segundaEntrega = esperarTarea(servant);
         assertEquals(primeraEntrega.tarea.entregaId, segundaEntrega.tarea.entregaId, "RF-29 reusa el id");
         servant.confirmarParcial(ConversionAnalitica.aIce(segundaEntrega.tarea.entregaId, resultado), null);
 
-        // El worker original, que no estaba caido sino lento, termina igual y confirma tarde.
         servant.confirmarParcial(ConversionAnalitica.aIce(primeraEntrega.tarea.entregaId, resultado), null);
 
         esperarFin(servant);
@@ -180,7 +171,6 @@ class ServicioAnaliticaIceTest {
     @Test
     void siYaHayUnaEnCursoNoLanzaOtra() {
         cargarUnTransformador("T-101", "SM-0001", 10_000, 9_700);
-        // Plazo largo: nadie confirma la tarea, la ejecucion se queda EN_CURSO para la prueba.
         ServicioAnaliticaIce servant = servant(60_000);
 
         var primera = servant.ejecutarAnio(ANIO, new int[] {1}, new String[0], null);

@@ -2,11 +2,6 @@ package com.icesi.smartgrid.nucleo.dominio;
 
 import java.time.Instant;
 
-/**
- * Alarma generada por un evento critico (docs/specs/03-base-de-datos.md, tabla {@code alarma};
- * CUC "Registrar alarma" / "Atender alarma"). {@code atendidaPor} solo tiene valor cuando el
- * estado es {@link EstadoAlarma#ATENDIDA}.
- */
 public record Alarma(
         String meterId,
         String transformerId,
@@ -28,12 +23,10 @@ public record Alarma(
         }
     }
 
-    /** Alarma recien generada por un evento critico, antes de que un operador la atienda. */
     public static Alarma nueva(String meterId, String transformerId, Instant timestamp, String eventCode) {
         return new Alarma(meterId, transformerId, timestamp, eventCode, EstadoAlarma.NUEVA, null);
     }
 
-    /** CUC "Atender alarma": devuelve una copia atendida por el usuario dado. */
     public Alarma atender(String usuario) {
         if (usuario == null) {
             throw new IllegalArgumentException("usuario es obligatorio para atender la alarma");

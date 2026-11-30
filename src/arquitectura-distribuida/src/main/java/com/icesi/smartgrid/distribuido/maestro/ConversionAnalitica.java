@@ -9,11 +9,6 @@ import com.icesi.smartgrid.nucleo.persistencia.RepositorioLecturas;
 
 import java.util.List;
 
-/**
- * Convierte entre los tipos de dominio de {@code maestro-analitica} y los structs del contrato
- * Slice {@code ServicioAnalitica} (13 §4/§9): lo que cruza la invocacion ICE entre el maestro y
- * un worker-balance externo.
- */
 final class ConversionAnalitica {
 
     private ConversionAnalitica() {

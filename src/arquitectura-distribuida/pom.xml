@@ -14,18 +14,7 @@
   <artifactId>arquitectura-distribuida</artifactId>
   <packaging>jar</packaging>
 
-  <!--
-    docs/specs/07-distribuido.md, docs/specs/13-patrones-implementacion.md §9/§4.
-    Propiedad conjunta (docs/specs/14-reparto.md): este commit trae solo la parte de A
-    (maestro-analitica, worker-balance, Master-Worker + Separable Dependencies). El receptor,
-    el consumidor y los adapters ICE/IceGrid (B) se agregan en paquetes hermanos cuando el
-    los construya; por ahora la "localizacion" maestro<->worker es una cola en memoria
-    (BlockingQueue), el equivalente logico al getTask() por ICE que describe 13 §9 (mismo
-    efecto de prefetch=1, sin la capa de red todavia) para no bloquear este commit en la
-    infraestructura ICE/IceGrid de B.
-  -->
   <properties>
-    <!-- ZeroC ICE 3.7 (spec 00, D-20): la misma version que slice2java del laboratorio. -->
     <ice.version>3.7.10</ice.version>
     <postgresql.version>42.7.4</postgresql.version>
     <embedded-postgres.version>2.0.7</embedded-postgres.version>
@@ -56,20 +45,16 @@
       <version>${postgresql.version}</version>
       <scope>runtime</scope>
     </dependency>
-    <!-- Middleware de objetos distribuidos (D-20/D-21/D-26): runtime ICE para los
-         proxies y servants generados desde src/main/slice/smartgrid.ice. -->
     <dependency>
       <groupId>com.zeroc</groupId>
       <artifactId>ice</artifactId>
       <version>${ice.version}</version>
     </dependency>
-    <!-- Pool de conexiones para los servicios sin Spring (receptor: outbox por cada critico). -->
     <dependency>
       <groupId>com.zaxxer</groupId>
       <artifactId>HikariCP</artifactId>
       <version>5.1.0</version>
     </dependency>
-    <!-- Cliente de IceStorm (Asynchronous Queuing, 13 §5): TopicManager y publicadores. -->
     <dependency>
       <groupId>com.zeroc</groupId>
       <artifactId>icestorm</artifactId>
@@ -92,8 +77,6 @@
 
   <build>
     <plugins>
-      <!-- El codigo que genera slice2java (scripts/ice/generar-slice.sh) vive aparte del
-           codigo escrito a mano: src/main/java-generado. -->
       <plugin>
         <groupId>org.codehaus.mojo</groupId>
         <artifactId>build-helper-maven-plugin</artifactId>

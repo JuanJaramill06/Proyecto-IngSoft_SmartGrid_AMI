@@ -20,13 +20,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * {@link ServicioBalanceDistribuido} en aislamiento: ya no calcula nada el mismo, solo es un
- * cliente ICE de {@code maestro-analitica} (D-20/D-21), asi que basta un {@link ServicioAnaliticaPrx}
- * de Mockito para probar su maquina de estados (candado de una sola ejecucion a la vez, mapeo
- * EjecucionBalance -> Ejecucion). El maestro real (orquestacion + Broker) tiene sus propias
- * pruebas en {@code arquitectura-distribuida} ({@code ServicioAnaliticaIceTest}, {@code IceGridMaestroTest}).
- */
 class ServicioBalanceDistribuidoTest {
 
     private ServicioAnaliticaPrx maestro;

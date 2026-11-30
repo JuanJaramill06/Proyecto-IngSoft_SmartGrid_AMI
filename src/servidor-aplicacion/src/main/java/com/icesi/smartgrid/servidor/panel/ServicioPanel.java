@@ -21,13 +21,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/**
- * Panel por zona, detalle de circuito y mapa (spec 08 P1, RF-32/RF-35b), lado distribuido.
- * Misma API que el monolito (RF-13); solo cambia que la topologia viene de
- * {@code servidor.red.ContextoRed} (sin el Validador, que aqui vive en
- * {@code receptor-datagramas}). El operador solo ve los circuitos de su
- * {@code asignacion_zona} (RF-35c/AC-08-5): el estado nunca lo manda el cliente.
- */
 @Service
 public class ServicioPanel {
 
@@ -77,7 +70,6 @@ public class ServicioPanel {
         Circuito circuito = contexto.exigir().circuito(circuitoId)
                 .orElseThrow(() -> new SolicitudInvalidaException(List.of("no existe el circuito " + circuitoId)));
         List<Transformador> transformadores = transformadoresDeCircuito(circuitoId);
-        // Una sola consulta: deCircuitos ya trae el estado del circuito Y de sus transformadores.
         List<EstadoEntidad> estadoDelCircuito = estados.deCircuitos(List.of(circuitoId));
         Map<String, Estado> estadoPorTransformador = estadoDelCircuito.stream()
                 .filter(e -> e.tipo() == TipoEntidad.TRANSFORMADOR)
