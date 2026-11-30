@@ -1,0 +1,2 @@
+tasa pedida=1000.00 msg/s, tasa real=841.10 msg/s (FUERA de tolerancia), enviados=59760, exitosos=59760, rechazados=0
+metricas en /trabajo/metricas/envios-E2-1000.csv

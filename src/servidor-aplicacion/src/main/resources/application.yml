@@ -1,0 +1,34 @@
+server:
+  port: ${PUERTO:8080}
+
+spring:
+  application:
+    name: servidor-aplicacion
+  datasource:
+    url: jdbc:postgresql://${SMARTGRID_DB_HOST:localhost}:${SMARTGRID_DB_PORT:5432}/${SMARTGRID_DB_NAME:smartgrid}
+    username: ${SMARTGRID_DB_USER:smartgrid}
+    password: ${SMARTGRID_DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${SMARTGRID_DB_POOL:10}
+      initialization-fail-timeout: -1
+      connection-timeout: 5000
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+    serialization:
+      write-dates-as-timestamps: false
+    time-zone: UTC
+
+smartgrid:
+  balance:
+    anio: ${SMARTGRID_ANIO_BALANCE:2025}
+  ice:
+    locator: ${SMARTGRID_ICE_LOCATOR:SmartGridIceGrid/Locator:tcp -h 127.0.0.1 -p 4061}
+    maestro: ${SMARTGRID_ICE_MAESTRO:maestro-analitica}
+  cargas:
+    sql-dir: ${SMARTGRID_CARGAS_SQL_DIR:db/cargas}
+    datos-dir: ${SMARTGRID_CARGAS_DATOS_DIR:/datos}
+
+logging:
+  structured:
+    format:
+      console: ${LOG_FORMATO:logstash}

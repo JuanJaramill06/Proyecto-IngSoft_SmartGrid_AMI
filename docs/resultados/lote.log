@@ -1,0 +1,172 @@
+[2026-11-29T21:29:55Z] === distribuido ===
+[1;32m ok[0m distribuido/E1: tasa real=24.00 msg/s (dentro de tolerancia), enviados=4320, exitosos=4320, rechazados=0
+antes 2026-11-29T21:29:55Z carga=39.02 42.73 27.57 procesos=
+despues 2026-11-29T21:40:23Z carga=4.34 9.81 16.62 procesos=runc(54.5%) gzip(29.2%) 
+[1;32m ok[0m distribuido/E2-250: tasa real=250.07 msg/s (dentro de tolerancia), enviados=15120, exitosos=15120, rechazados=0
+antes 2026-11-29T21:40:23Z carga=4.34 9.81 16.62 procesos=ps(400%) gzip(29.2%) 
+despues 2026-11-29T21:41:54Z carga=6.65 9.26 15.79 procesos=ps(400%) 
+[1;32m ok[0m distribuido/E2-1000: tasa real=841.10 msg/s (FUERA de tolerancia), enviados=59760, exitosos=59760, rechazados=0
+antes 2026-11-29T21:42:14Z carga=5.54 8.84 15.51 procesos=ps(400%) snap(53.3%) 
+despues 2026-11-29T21:43:31Z carga=7.21 8.54 14.89 procesos=runc(200%) runc(50.0%) runc(39.2%) 
+[1;32m ok[0m distribuido/E2-2500: tasa real=1145.39 msg/s (FUERA de tolerancia), enviados=149760, exitosos=149760, rechazados=0
+antes 2026-11-29T21:43:51Z carga=5.30 8.02 14.58 procesos=
+despues 2026-11-29T21:46:10Z carga=3.15 6.35 13.04 procesos=ps(300%) 
+[2026-11-29T21:46:30Z] E4: consumidor-0 caido 10 s durante la carga
+[2026-11-29T21:47:01Z] consumidor-0 detenido
+[2026-11-29T21:47:14Z] consumidor-0 de vuelta
+[1;32m ok[0m distribuido/E4: tasa real=24.00 msg/s (dentro de tolerancia), enviados=2880, exitosos=2880, rechazados=0
+antes 2026-11-29T21:46:30Z carga=2.44 5.98 12.78 procesos=ps(400%) 
+despues 2026-11-29T21:48:37Z carga=2.70 4.71 11.44 procesos=ps(400%) 
+[2026-11-29T21:48:57Z] E4 criticos: CONFIRMADO,4674 4674,4674 
+[2026-11-29T21:48:57Z] === cambio a monolito ===
+[1;34m==>[0m deteniendo (la base y el registro de IceGrid se conservan)
+ Container smartgrid_dist-nginx-1 Stopping 
+ Container smartgrid_dist-nginx-1 Stopped 
+ Container smartgrid_dist-nginx-1 Removing 
+ Container smartgrid_dist-nginx-1 Removed 
+ Container smartgrid_dist-servidor-aplicacion-1 Stopping 
+ Container smartgrid_dist-servidor-aplicacion-1 Stopped 
+ Container smartgrid_dist-servidor-aplicacion-1 Removing 
+ Container smartgrid_dist-servidor-aplicacion-1 Removed 
+ Container smartgrid_dist-icegrid-1 Stopping 
+ Container smartgrid_dist-icegrid-1 Stopped 
+ Container smartgrid_dist-icegrid-1 Removing 
+ Container smartgrid_dist-icegrid-1 Removed 
+ Container smartgrid_dist-postgres-1 Stopping 
+ Container smartgrid_dist-postgres-1 Stopped 
+ Container smartgrid_dist-postgres-1 Removing 
+ Container smartgrid_dist-postgres-1 Removed 
+ Network smartgrid_dist_default Removing 
+ Network smartgrid_dist_default Removed 
+[1;32m ok[0m smartgrid_dist detenido
+[1;34m==>[0m construyendo y levantando smartgrid_mono
+ Image smartgrid/monolito-base:dev Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 576B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile:
+#2 transferring dockerfile: 2.27kB 0.0s done
+#2 DONE 0.2s
+
+#3 resolve image config for docker-image://docker.io/docker/dockerfile:1
+#3 DONE 1.3s
+
+#4 docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#4 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#4 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 0.3s done
+#4 CACHED
+
+#5 [internal] load metadata for docker.io/library/maven:3.9.6-eclipse-temurin-17-alpine
+#5 DONE 0.8s
+
+#6 [internal] load metadata for docker.io/library/eclipse-temurin:17-jre-alpine
+#6 DONE 1.0s
+
+#7 [internal] load .dockerignore
+#7 transferring context: 267B 0.0s done
+#7 DONE 0.2s
+
+#8 [internal] load build context
+#8 DONE 0.0s
+
+#9 [stage-1 1/4] FROM docker.io/library/eclipse-temurin:17-jre-alpine@sha256:2b4113ae80e31f103b284dd3bc3e008add670cf8555417b5b289fa1128f2f0a3
+#9 resolve docker.io/library/eclipse-temurin:17-jre-alpine@sha256:2b4113ae80e31f103b284dd3bc3e008add670cf8555417b5b289fa1128f2f0a3
+#9 resolve docker.io/library/eclipse-temurin:17-jre-alpine@sha256:2b4113ae80e31f103b284dd3bc3e008add670cf8555417b5b289fa1128f2f0a3 0.6s done
+#9 DONE 0.8s
+
+#10 [compilacion  1/11] FROM docker.io/library/maven:3.9.6-eclipse-temurin-17-alpine@sha256:ffddac7b04101358048f872fba9d978b2a1f9647955d158c1e565233cb95577d
+#10 resolve docker.io/library/maven:3.9.6-eclipse-temurin-17-alpine@sha256:ffddac7b04101358048f872fba9d978b2a1f9647955d158c1e565233cb95577d 0.7s done
+#10 DONE 0.7s
+
+#8 [internal] load build context
+#8 transferring context: 236.97kB 0.1s done
+#8 DONE 0.4s
+
+#11 [compilacion  2/11] WORKDIR /fuente
+#11 CACHED
+
+#12 [compilacion  9/11] COPY src/nucleo/src src/nucleo/src
+#12 CACHED
+
+#13 [compilacion 11/11] RUN --mount=type=cache,target=/root/.m2     mvn -q -B -pl src/monolito-base -am package -DskipTests
+#13 CACHED
+
+#14 [stage-1 2/4] RUN addgroup -S smartgrid && adduser -S -G smartgrid smartgrid
+#14 CACHED
+
+#15 [stage-1 3/4] WORKDIR /app
+#15 CACHED
+
+#16 [compilacion  4/11] COPY src/nucleo/pom.xml src/nucleo/
+#16 CACHED
+
+#17 [compilacion  7/11] COPY src/arquitectura-distribuida/pom.xml src/arquitectura-distribuida/
+#17 CACHED
+
+#18 [compilacion  3/11] COPY pom.xml ./
+#18 CACHED
+
+#19 [compilacion  5/11] COPY src/monolito-base/pom.xml src/monolito-base/
+#19 CACHED
+
+#20 [compilacion  6/11] COPY src/simulador-ami/pom.xml src/simulador-ami/
+#20 CACHED
+
+#21 [compilacion  8/11] COPY src/servidor-aplicacion/pom.xml src/servidor-aplicacion/
+#21 CACHED
+
+#22 [compilacion 10/11] COPY src/monolito-base/src src/monolito-base/src
+#22 CACHED
+
+#23 [stage-1 4/4] COPY --from=compilacion /fuente/src/monolito-base/target/monolito-base.jar app.jar
+#23 CACHED
+
+#24 exporting to image
+#24 exporting layers done
+#24 exporting manifest sha256:105bab94778f274ed8db284958eb10f5729b8bac7eed9b2a94d8fe009acb1d6b
+#24 exporting manifest sha256:105bab94778f274ed8db284958eb10f5729b8bac7eed9b2a94d8fe009acb1d6b 0.4s done
+#24 exporting config sha256:51ce4fea47450d297925697e620ec43ecc99f0693026b64ae7fa565220eb3945
+#24 exporting config sha256:51ce4fea47450d297925697e620ec43ecc99f0693026b64ae7fa565220eb3945 0.3s done
+#24 exporting attestation manifest sha256:36abbe04547616f2dd1b63a86c7fce8c227155948182a37d0e00b81f023dcb4c
+#24 exporting attestation manifest sha256:36abbe04547616f2dd1b63a86c7fce8c227155948182a37d0e00b81f023dcb4c 0.2s done
+#24 exporting manifest list sha256:a160fe1bec61cb72d0311b48614194bab3d5a49e2864b5e815c5228b78c6f281
+#24 exporting manifest list sha256:a160fe1bec61cb72d0311b48614194bab3d5a49e2864b5e815c5228b78c6f281 0.2s done
+#24 naming to docker.io/smartgrid/monolito-base:dev
+#24 naming to docker.io/smartgrid/monolito-base:dev 0.0s done
+#24 unpacking to docker.io/smartgrid/monolito-base:dev 0.1s done
+#24 DONE 1.7s
+
+#25 resolving provenance for metadata file
+#25 DONE 0.0s
+ Image smartgrid/monolito-base:dev Built 
+ Network smartgrid_mono_default Creating 
+ Network smartgrid_mono_default Created 
+ Container smartgrid_mono-postgres-1 Creating 
+ Container smartgrid_mono-postgres-1 Created 
+ Container smartgrid_mono-monolito-1 Creating 
+ Container smartgrid_mono-monolito-1 Created 
+ Container smartgrid_mono-postgres-1 Starting 
+ Container smartgrid_mono-postgres-1 Started 
+ Container smartgrid_mono-postgres-1 Waiting 
+ Container smartgrid_mono-postgres-1 Healthy 
+ Container smartgrid_mono-monolito-1 Starting 
+ Container smartgrid_mono-monolito-1 Started 
+[1;32m ok[0m sanos en 6 s: postgres monolito
+[1;34m==>[0m salud: {"servicio":"monolito-base","baseDatos":"UP","red":"CARGADA","circuitos":4,"transformadores":80,"medidores":720,"eventosActivos":5,"estado":"UP"}
+
+[1;34m==>[0m si la base es nueva, cargue el listado de red: bash scripts/monolito/cargar-red.sh
+[1;32m ok[0m monolito/E1: tasa real=24.00 msg/s (dentro de tolerancia), enviados=4320, exitosos=4320, rechazados=0
+antes 2026-11-29T21:49:39Z carga=2.51 4.27 10.83 procesos=java(117%) 
+despues 2026-11-29T21:52:41Z carga=1.72 3.29 9.30 procesos=java(20.0%) 
+[1;32m ok[0m monolito/E2-250: tasa real=250.02 msg/s (dentro de tolerancia), enviados=15120, exitosos=15120, rechazados=0
+antes 2026-11-29T21:52:41Z carga=1.72 3.29 9.30 procesos=ps(100%) java(20.0%) 
+despues 2026-11-29T21:53:42Z carga=3.95 3.68 9.06 procesos=java(25.8%) 
+[1;32m ok[0m monolito/E2-1000: tasa real=31.16 msg/s (FUERA de tolerancia), enviados=5598, exitosos=5558, rechazados=40
+antes 2026-11-29T21:54:02Z carga=2.90 3.46 8.87 procesos=java(122%) java(23.9%) 
+despues 2026-11-29T21:57:03Z carga=4.52 3.81 8.01 procesos=java(79.6%) 
+[1;32m ok[0m monolito/E2-2500: tasa real=29.45 msg/s (FUERA de tolerancia), enviados=5292, exitosos=5254, rechazados=38
+antes 2026-11-29T21:57:23Z carga=3.87 3.71 7.88 procesos=java(80.2%) 
+despues 2026-11-29T22:00:54Z carga=4.46 3.93 7.10 procesos=java(81.6%) 
+[2026-11-29T22:01:14Z] === fin del lote ===

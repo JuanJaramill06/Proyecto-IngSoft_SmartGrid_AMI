@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Operación COD – Smart Grid AMI</title>
+  <style>
+    :root { --fondo:#f6f7f9; --panel:#fff; --borde:#d9dde3; --texto:#1d2330; --tenue:#5b6475;
+            --normal:#2e7d4f; --alerta:#c27c0e; --critico:#c0392b; --acento:#2f5fb3; }
+    * { box-sizing: border-box; }
+    body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+           background:var(--fondo); color:var(--texto); }
+    header { display:flex; align-items:center; gap:16px; padding:12px 20px; background:var(--panel);
+             border-bottom:1px solid var(--borde); }
+    header h1 { font-size:16px; margin:0; flex:1; }
+    main { padding:16px 20px; display:grid; gap:16px; grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); }
+    section { background:var(--panel); border:1px solid var(--borde); border-radius:8px; padding:14px; }
+    section h2 { font-size:14px; margin:0 0 10px; }
+    .oculto { display:none !important; }
+    #login { max-width:340px; margin:80px auto; display:grid; gap:10px; }
+    input, button { font:inherit; padding:7px 10px; border:1px solid var(--borde); border-radius:6px; }
+    button { background:var(--acento); color:#fff; border-color:var(--acento); cursor:pointer; }
+    button.secundario { background:#fff; color:var(--texto); border-color:var(--borde); }
+    button:disabled { opacity:.5; cursor:default; }
+    .pastilla { display:inline-block; min-width:72px; text-align:center; padding:1px 8px; border-radius:10px;
+                font-size:12px; font-weight:600; color:#fff; }
+    .NORMAL { background:var(--normal); } .ALERTA { background:var(--alerta); } .CRITICO { background:var(--critico); }
+    .circuito { border:1px solid var(--borde); border-radius:6px; margin-bottom:10px; }
+    .circuito > div { display:flex; align-items:center; gap:10px; padding:8px 10px; cursor:pointer; }
+    .circuito > div strong { flex:1; }
+    table { width:100%; border-collapse:collapse; }
+    th, td { text-align:left; padding:5px 6px; border-bottom:1px solid var(--borde); }
+    th { color:var(--tenue); font-weight:600; font-size:12px; }
+    tr.llegada { animation: resalta 2s ease-out; }
+    @keyframes resalta { from { background:#fff3c4; } to { background:transparent; } }
+    #mapa svg { width:100%; height:360px; background:#eef2f6; border-radius:6px; }
+    #mapa circle.alarma { stroke:var(--critico); stroke-width:3; }
+    .tenue { color:var(--tenue); }
+    #vivo.ok { color:var(--normal); } #vivo.caida { color:var(--critico); }
+    #mensaje { min-height:20px; color:var(--tenue); }
+    .alarmas-col { grid-column: 1 / -1; }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <form id="login">
+    <h1>Centro de Operación y Distribución</h1>
+    <p class="tenue">Inicie sesión para ver sus zonas asignadas.</p>
+    <input id="usuario" placeholder="Usuario" autocomplete="username" required>
+    <input id="clave" type="password" placeholder="Contraseña" autocomplete="current-password" required>
+    <button type="submit">Iniciar sesión</button>
+    <div id="error-login" class="tenue"></div>
+  </form>
+
+  <div id="app" class="oculto">
+    <header>
+      <h1>Operación de la red · <span id="quien"></span></h1>
+      <span id="vivo">desconectado</span>
+      <button id="salir" class="secundario" type="button">Cerrar sesión</button>
+    </header>
+    <main>
+      <section>
+        <h2>Mis zonas y circuitos <span class="tenue" id="actualizado"></span></h2>
+        <div id="zonas"></div>
+      </section>
+      <section id="mapa">
+        <h2>Mapa de transformadores</h2>
+        <svg id="lienzo" role="img" aria-label="Transformadores por ubicación y estado"></svg>
+        <div class="tenue">Color por estado (verde normal, ámbar alerta, rojo crítico); borde rojo = alarma sin normalizar.</div>
+      </section>
+      <section class="alarmas-col">
+        <h2>Alarmas sin normalizar</h2>
+        <div id="mensaje"></div>
+        <table>
+          <thead><tr><th>#</th><th>Hora</th><th>Evento</th><th>Medidor</th><th>Transformador</th>
+            <th>Circuito</th><th>Estado</th><th></th></tr></thead>
+          <tbody id="alarmas"></tbody>
+        </table>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    let sesion = JSON.parse(sessionStorage.getItem('sesion') || 'null');
+    let circuitos = [];
+    let fuente = null;
+    let refresco = null;
+
+    async function api(ruta, opciones = {}) {
+      const r = await fetch(ruta, { ...opciones, headers: { 'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + (sesion?.token || ''), ...(opciones.headers || {}) } });
+      if (r.status === 401) { salir(); throw new Error('sesión vencida'); }
+      const cuerpo = r.status === 204 ? null : await r.json().catch(() => null);
+      return { ok: r.ok, status: r.status, cuerpo };
+    }
+
+    $('login').addEventListener('submit', async e => {
+      e.preventDefault();
+      const r = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nombre: $('usuario').value.trim(), clave: $('clave').value }) });
+      const cuerpo = await r.json().catch(() => ({}));
+      if (!r.ok) { $('error-login').textContent = (cuerpo.motivos || ['No se pudo iniciar sesión.']).join(' '); return; }
+      sesion = cuerpo;
+      sessionStorage.setItem('sesion', JSON.stringify(sesion));
+      iniciar();
+    });
+
+    async function salir() {
+      if (sesion) { fetch('/api/auth/logout', { method: 'POST', headers: { 'Authorization': 'Bearer ' + sesion.token } }); }
+      sesion = null;
+      sessionStorage.removeItem('sesion');
+      fuente?.close(); clearInterval(refresco);
+      $('app').classList.add('oculto'); $('login').classList.remove('oculto');
+    }
+    $('salir').addEventListener('click', salir);
+
+    function pastilla(estado) {
+      const s = document.createElement('span'); s.className = 'pastilla ' + estado; s.textContent = estado; return s;
+    }
+    const hora = t => t ? new Date(t).toLocaleString() : '';
+
+    async function cargarZonas() {
+      const z = await api('/api/zonas/asignadas');
+      if (!z.ok) { $('zonas').textContent = 'Sin permiso para ver el estado de la red.'; return; }
+      circuitos = z.cuerpo;
+      const detalles = await Promise.all(circuitos.map(c => api('/api/circuitos/' + encodeURIComponent(c.circuito_id))));
+      const cont = $('zonas'); cont.replaceChildren();
+      if (circuitos.length === 0) { cont.textContent = 'No tiene zonas ni circuitos asignados (S-03 2a).'; }
+      const transformadores = [];
+      circuitos.forEach((c, i) => {
+        const d = detalles[i].cuerpo || { transformadores: [] };
+        transformadores.push(...d.transformadores);
+        const caja = document.createElement('div'); caja.className = 'circuito';
+        const cab = document.createElement('div');
+        const nombre = document.createElement('strong'); nombre.textContent = `${c.circuito_id} · ${c.nombre}`;
+        const zona = document.createElement('span'); zona.className = 'tenue'; zona.textContent = c.zona;
+        cab.append(nombre, zona, pastilla(c.estado));
+        const tabla = document.createElement('table'); tabla.className = 'oculto';
+        tabla.innerHTML = '<thead><tr><th>Transformador</th><th>Nombre</th><th>Estado</th><th>Riesgo</th><th>Alarma</th></tr></thead>';
+        const cuerpo = document.createElement('tbody');
+        d.transformadores.forEach(t => {
+          const tr = document.createElement('tr');
+          [t.id, t.nombre].forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.append(td); });
+          const e = document.createElement('td'); e.append(pastilla(t.estado)); tr.append(e);
+          const r = document.createElement('td'); r.textContent = t.clase; tr.append(r);
+          const a = document.createElement('td'); a.textContent = t.alarma_activa ? 'sí' : ''; tr.append(a);
+          cuerpo.append(tr);
+        });
+        tabla.append(cuerpo);
+        cab.addEventListener('click', () => tabla.classList.toggle('oculto'));
+        caja.append(cab, tabla); cont.append(caja);
+      });
+      dibujarMapa(transformadores);
+      $('actualizado').textContent = '· ' + new Date().toLocaleTimeString();
+    }
+
+    function dibujarMapa(ts) {
+      const svg = $('lienzo'); svg.replaceChildren();
+      const con = ts.filter(t => t.lat != null && t.lon != null);
+      if (con.length === 0) return;
+      const lats = con.map(t => t.lat), lons = con.map(t => t.lon);
+      const [a0, a1, o0, o1] = [Math.min(...lats), Math.max(...lats), Math.min(...lons), Math.max(...lons)];
+      const W = 600, H = 360, m = 24;
+      svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+      const x = lon => m + (o1 === o0 ? 0.5 : (lon - o0) / (o1 - o0)) * (W - 2 * m);
+      const y = lat => H - m - (a1 === a0 ? 0.5 : (lat - a0) / (a1 - a0)) * (H - 2 * m);
+      const color = { NORMAL: 'var(--normal)', ALERTA: 'var(--alerta)', CRITICO: 'var(--critico)' };
+      con.forEach(t => {
+        const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        c.setAttribute('cx', x(t.lon)); c.setAttribute('cy', y(t.lat)); c.setAttribute('r', 7);
+        c.setAttribute('fill', color[t.estado] || '#888');
+        if (t.alarma_activa) c.setAttribute('class', 'alarma');
+        const titulo = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+        titulo.textContent = `${t.id} (${t.circuito_id}) · ${t.estado}${t.alarma_activa ? ' · alarma' : ''}`;
+        c.append(titulo); svg.append(c);
+      });
+    }
+
+    function filaAlarma(a, llegada) {
+      const tr = document.createElement('tr'); tr.id = 'alarma-' + a.id; if (llegada) tr.className = 'llegada';
+      [a.id, hora(a.timestamp), a.event_code, a.meter_id, a.transformer_id, a.circuito_id]
+          .forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.append(td); });
+      const estado = document.createElement('td');
+      estado.textContent = a.estado + (a.atendida_por ? ' · ' + a.atendida_por : ''); tr.append(estado);
+      const acc = document.createElement('td'); const b = document.createElement('button');
+      if (a.estado === 'NUEVA') { b.textContent = 'Atender'; b.onclick = () => cambiar(a.id, ''); }
+      else { b.textContent = 'Normalizar'; b.disabled = a.atendida_por !== sesion.nombre;
+             b.onclick = () => cambiar(a.id, '/normalizada'); }
+      acc.append(b); tr.append(acc);
+      return tr;
+    }
+
+    async function cargarAlarmas() {
+      const ids = circuitos.map(c => c.circuito_id).join(',');
+      const [n, at] = await Promise.all(['NUEVA', 'ATENDIDA'].map(estado =>
+          api('/api/alarmas?' + new URLSearchParams({ estado, circuitos: ids }))));
+      const todas = [...(n.cuerpo || []), ...(at.cuerpo || [])].sort((p, q) => q.id - p.id);
+      $('alarmas').replaceChildren(...todas.map(a => filaAlarma(a, false)));
+      if (todas.length === 0) $('alarmas').innerHTML = '<tr><td colspan="8" class="tenue">No hay alarmas pendientes.</td></tr>';
+    }
+
+    async function cambiar(id, sufijo) {
+      const r = await api('/api/alarmas/' + id + sufijo, { method: 'PATCH',
+          body: JSON.stringify({ atendida_por: sesion.nombre }) });
+      $('mensaje').textContent = r.ok ? `Alarma ${id}: ${r.cuerpo.estado}.` : (r.cuerpo?.motivos || ['No se pudo.']).join(' ');
+      cargarAlarmas(); cargarZonas();
+    }
+
+    function suscribir() {
+      fuente?.close();
+      const q = new URLSearchParams({ circuitos: circuitos.map(c => c.circuito_id).join(','), token: sesion.token });
+      fuente = new EventSource('/api/alarmas/stream?' + q);
+      fuente.onopen = () => { $('vivo').className = 'ok'; $('vivo').textContent = '● en vivo'; };
+      fuente.onerror = () => { $('vivo').className = 'caida'; $('vivo').textContent = '● reconectando…'; };
+      fuente.addEventListener('alarma', e => {
+        const a = JSON.parse(e.data);
+        if ($('alarma-' + a.id)) return;
+        $('alarmas').querySelector('td.tenue')?.closest('tr').remove();
+        $('alarmas').prepend(filaAlarma({ ...a, estado: 'NUEVA' }, true));
+        cargarZonas();
+      });
+    }
+
+    async function iniciar() {
+      $('login').classList.add('oculto'); $('app').classList.remove('oculto');
+      $('quien').textContent = `${sesion.nombre} (${sesion.rol})`;
+      await cargarZonas(); await cargarAlarmas(); suscribir();
+      clearInterval(refresco); refresco = setInterval(cargarZonas, 5000);
+    }
+
+    if (sesion) iniciar().catch(() => {});
+  </script>
+</body>
+</html>

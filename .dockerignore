@@ -1,0 +1,9 @@
+.git
+**/target
+docs
+model
+metricas
+*.log
+*.csv
+.idea
+.vscode

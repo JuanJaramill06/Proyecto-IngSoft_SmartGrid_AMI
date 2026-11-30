@@ -1,0 +1,159 @@
+package com.icesi.smartgrid.servidor.carga;
+
+import com.fasterxml.jackson.databind.PropertyNamingStrategies;
+import com.fasterxml.jackson.databind.annotation.JsonNaming;
+import com.icesi.smartgrid.nucleo.dominio.ColumnasDataset;
+import com.icesi.smartgrid.nucleo.dominio.Datagrama;
+import com.icesi.smartgrid.nucleo.persistencia.RepositorioCargaHistorica;
+import com.icesi.smartgrid.nucleo.persistencia.RepositorioLecturas;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicReference;
+
+@Service
+public class ServicioCargaHistoricos {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ServicioCargaHistoricos.class);
+    public enum Estado { EN_CURSO, COMPLETADA, FALLIDA }
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record Solicitud(String archivo, Integer mes) {
+    }
+
+    @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+    public record Carga(long numero, Estado estado, String archivo, Integer mes, Instant inicio, Instant fin,
+                        long filasOk, long filasDescartadas, String error) {
+    }
+
+    private final RepositorioLecturas lecturas;
+    private final RepositorioCargaHistorica bitacora;
+    private final Path datosDir;
+    private final ExecutorService hilo = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "carga-historicos");
+        t.setDaemon(true);
+        return t;
+    });
+    private final AtomicReference<Carga> ultima = new AtomicReference<>();
+
+    public ServicioCargaHistoricos(RepositorioLecturas lecturas, RepositorioCargaHistorica bitacora,
+                                    @Value("${smartgrid.cargas.datos-dir:/datos}") String datosDir) {
+        this.lecturas = lecturas;
+        this.bitacora = bitacora;
+        this.datosDir = Path.of(datosDir).toAbsolutePath().normalize();
+    }
+
+    public synchronized Optional<Carga> lanzar(Solicitud solicitud) {
+        Carga actual = ultima.get();
+        if (actual != null && actual.estado() == Estado.EN_CURSO) {
+            return Optional.empty();
+        }
+        Path solicitado = datosDir.resolve(solicitud.archivo()).normalize();
+        if (!solicitado.startsWith(datosDir)) {
+            throw new IllegalArgumentException("el archivo debe estar dentro de " + datosDir);
+        }
+        long id = bitacora.iniciar(solicitud.archivo(), solicitud.mes());
+        Carga inicial = new Carga(id, Estado.EN_CURSO, solicitud.archivo(), solicitud.mes(), Instant.now(), null,
+                0, 0, null);
+        ultima.set(inicial);
+        hilo.submit(() -> ultima.set(cargar(inicial, solicitado)));
+        return Optional.of(inicial);
+    }
+
+    public Optional<Carga> ultimaCarga() {
+        return Optional.ofNullable(ultima.get());
+    }
+
+    private Carga cargar(Carga inicial, Path archivo) {
+        long filasOk = 0;
+        long filasDescartadas = 0;
+        try (BufferedReader lector = Files.newBufferedReader(archivo)) {
+            Map<String, Integer> columnas = indexarColumnas(lector.readLine(), inicial.archivo());
+            List<Datagrama> lote = new ArrayList<>(500);
+            String linea;
+            while ((linea = lector.readLine()) != null) {
+                Datagrama datagrama = leerFila(linea, columnas);
+                if (datagrama == null) {
+                    filasDescartadas++;
+                    continue;
+                }
+                lote.add(datagrama);
+                if (lote.size() == 500) {
+                    filasOk += lecturas.insertarLote(lote);
+                    lote.clear();
+                }
+            }
+            if (!lote.isEmpty()) {
+                filasOk += lecturas.insertarLote(lote);
+            }
+            bitacora.completar(inicial.numero(), filasOk, filasDescartadas);
+            LOG.info("carga de historicos {} completada: {} filas ok, {} descartadas",
+                    inicial.numero(), filasOk, filasDescartadas);
+            return new Carga(inicial.numero(), Estado.COMPLETADA, inicial.archivo(), inicial.mes(), inicial.inicio(),
+                    Instant.now(), filasOk, filasDescartadas, null);
+        } catch (IOException | RuntimeException e) {
+            LOG.error("fallo la carga de historicos {}", inicial.numero(), e);
+            bitacora.fallar(inicial.numero(), filasOk, filasDescartadas);
+            return new Carga(inicial.numero(), Estado.FALLIDA, inicial.archivo(), inicial.mes(), inicial.inicio(),
+                    Instant.now(), filasOk, filasDescartadas, e.getMessage());
+        }
+    }
+
+    private static Map<String, Integer> indexarColumnas(String encabezado, String archivo) {
+        if (encabezado == null) {
+            throw new IllegalArgumentException("el archivo de historicos esta vacio: " + archivo);
+        }
+        try {
+            return ColumnasDataset.indexar(encabezado);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException(e.getMessage() + " (" + archivo + ")", e);
+        }
+    }
+
+    private static Datagrama leerFila(String linea, Map<String, Integer> columnas) {
+        try {
+            String[] campos = linea.split(",", -1);
+            return Datagrama.deContrato(
+                    valor(campos, columnas, "meter_id"),
+                    valor(campos, columnas, "transformer_id"),
+                    leerInstante(valor(campos, columnas, "timestamp")),
+                    Double.parseDouble(valor(campos, columnas, "voltage_rms")),
+                    Double.parseDouble(valor(campos, columnas, "active_power")),
+                    Double.parseDouble(valor(campos, columnas, "cumulative_kwh")),
+                    valor(campos, columnas, "event_code"));
+        } catch (RuntimeException filaInvalida) {
+            return null;
+        }
+    }
+
+    private static String valor(String[] campos, Map<String, Integer> columnas, String nombre) {
+        return campos[columnas.get(nombre)].trim();
+    }
+
+    private static Instant leerInstante(String texto) {
+        String limpio = texto.replace(' ', 'T');
+        try {
+            return OffsetDateTime.parse(limpio).toInstant();
+        } catch (DateTimeParseException conZona) {
+            return LocalDateTime.parse(limpio).toInstant(ZoneOffset.UTC);
+        }
+    }
+}

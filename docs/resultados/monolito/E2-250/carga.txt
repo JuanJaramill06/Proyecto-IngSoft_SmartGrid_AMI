@@ -1,0 +1,2 @@
+antes 2026-11-29T21:52:41Z carga=1.72 3.29 9.30 procesos=ps(100%) java(20.0%) 
+despues 2026-11-29T21:53:42Z carga=3.95 3.68 9.06 procesos=java(25.8%) 

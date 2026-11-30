@@ -1,0 +1,2 @@
+antes 2026-11-29T21:29:55Z carga=39.02 42.73 27.57 procesos=
+despues 2026-11-29T21:40:23Z carga=4.34 9.81 16.62 procesos=runc(54.5%) gzip(29.2%) 

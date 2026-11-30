@@ -1,0 +1,2 @@
+antes 2026-11-29T21:42:14Z carga=5.54 8.84 15.51 procesos=ps(400%) snap(53.3%) 
+despues 2026-11-29T21:43:31Z carga=7.21 8.54 14.89 procesos=runc(200%) runc(50.0%) runc(39.2%) 

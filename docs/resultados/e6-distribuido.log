@@ -1,0 +1,249 @@
+[1;34m==>[0m deteniendo (la base se conserva)
+ Container smartgrid_mono-monolito-1 Stopping 
+ Container smartgrid_mono-monolito-1 Stopped 
+ Container smartgrid_mono-monolito-1 Removing 
+ Container smartgrid_mono-monolito-1 Removed 
+ Container smartgrid_mono-postgres-1 Stopping 
+ Container smartgrid_mono-postgres-1 Stopped 
+ Container smartgrid_mono-postgres-1 Removing 
+ Container smartgrid_mono-postgres-1 Removed 
+ Network smartgrid_mono_default Removing 
+ Network smartgrid_mono_default Removed 
+[1;32m ok[0m smartgrid_mono detenido
+[1;34m==>[0m construyendo y levantando smartgrid_dist
+ Image smartgrid/icegrid-node:dev Building 
+ Image smartgrid/servidor-aplicacion:dev Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.12kB done
+#1 DONE 0.0s
+
+#2 [icegrid internal] load build definition from Dockerfile
+#2 transferring dockerfile: 4.69kB 0.0s done
+#2 DONE 0.4s
+
+#3 [servidor-aplicacion internal] load build definition from Dockerfile
+#3 transferring dockerfile: 2.20kB 0.1s done
+#3 DONE 0.5s
+
+#4 [servidor-aplicacion] resolve image config for docker-image://docker.io/docker/dockerfile:1
+#4 DONE 1.1s
+
+#5 [servidor-aplicacion] docker-image://docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#5 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
+#5 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 0.4s done
+#5 resolve docker.io/docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183 0.4s done
+#5 CACHED
+
+#6 [servidor-aplicacion internal] load metadata for docker.io/library/eclipse-temurin:17-jre-alpine
+#6 DONE 1.5s
+
+#7 [icegrid internal] load metadata for docker.io/library/maven:3.9.6-eclipse-temurin-17-alpine
+#7 DONE 1.7s
+
+#8 [icegrid internal] load metadata for docker.io/library/ubuntu:22.04
+#8 DONE 1.7s
+
+#9 [icegrid internal] load .dockerignore
+#9 transferring context:
+#9 transferring context: 267B 0.0s done
+#9 DONE 0.3s
+
+#10 [icegrid internal] load build context
+#10 DONE 0.0s
+
+#11 [icegrid stage-1 1/8] FROM docker.io/library/ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+#11 resolve docker.io/library/ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+#11 ...
+
+#12 [servidor-aplicacion internal] load build context
+#12 DONE 0.0s
+
+#13 [servidor-aplicacion stage-1 1/5] FROM docker.io/library/eclipse-temurin:17-jre-alpine@sha256:2b4113ae80e31f103b284dd3bc3e008add670cf8555417b5b289fa1128f2f0a3
+#13 resolve docker.io/library/eclipse-temurin:17-jre-alpine@sha256:2b4113ae80e31f103b284dd3bc3e008add670cf8555417b5b289fa1128f2f0a3
+#13 ...
+
+#14 [servidor-aplicacion compilacion  1/11] FROM docker.io/library/maven:3.9.6-eclipse-temurin-17-alpine@sha256:ffddac7b04101358048f872fba9d978b2a1f9647955d158c1e565233cb95577d
+#14 resolve docker.io/library/maven:3.9.6-eclipse-temurin-17-alpine@sha256:ffddac7b04101358048f872fba9d978b2a1f9647955d158c1e565233cb95577d 0.9s done
+#14 DONE 1.0s
+
+#10 [icegrid internal] load build context
+#10 ...
+
+#11 [icegrid stage-1 1/8] FROM docker.io/library/ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+#11 resolve docker.io/library/ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb 1.1s done
+#11 DONE 1.2s
+
+#10 [icegrid internal] load build context
+#10 ...
+
+#13 [servidor-aplicacion stage-1 1/5] FROM docker.io/library/eclipse-temurin:17-jre-alpine@sha256:2b4113ae80e31f103b284dd3bc3e008add670cf8555417b5b289fa1128f2f0a3
+#13 resolve docker.io/library/eclipse-temurin:17-jre-alpine@sha256:2b4113ae80e31f103b284dd3bc3e008add670cf8555417b5b289fa1128f2f0a3 1.0s done
+#13 DONE 1.2s
+
+#10 [icegrid internal] load build context
+#10 transferring context: 415.08kB 0.3s done
+#10 DONE 0.6s
+
+#12 [servidor-aplicacion internal] load build context
+#12 transferring context: 27.70kB 0.4s done
+#12 DONE 0.9s
+
+#15 [icegrid stage-1 4/8] WORKDIR /app
+#15 CACHED
+
+#16 [icegrid compilacion 10/11] COPY src/arquitectura-distribuida/src src/arquitectura-distribuida/src
+#16 CACHED
+
+#17 [icegrid stage-1 5/8] COPY --from=compilacion /fuente/src/arquitectura-distribuida/target/arquitectura-distribuida-*.jar /app/app.jar
+#17 CACHED
+
+#18 [icegrid compilacion  4/11] COPY src/nucleo/pom.xml src/nucleo/
+#18 CACHED
+
+#19 [icegrid stage-1 7/8] COPY src/arquitectura-distribuida/docker/entrypoint.sh /app/entrypoint.sh
+#19 CACHED
+
+#20 [icegrid compilacion  7/11] COPY src/arquitectura-distribuida/pom.xml src/arquitectura-distribuida/
+#20 CACHED
+
+#21 [icegrid stage-1 6/8] COPY --from=compilacion /fuente/src/arquitectura-distribuida/target/lib /app/lib
+#21 CACHED
+
+#22 [icegrid compilacion  5/11] COPY src/monolito-base/pom.xml src/monolito-base/
+#22 CACHED
+
+#23 [icegrid stage-1 2/8] RUN apt-get update && apt-get install -y --no-install-recommends         openjdk-17-jre-headless gnupg wget ca-certificates lsb-release &&     wget -qO- https://download.zeroc.com/GPG-KEY-zeroc-release-B6391CB2CFBA643D | gpg --dearmor -o /usr/share/keyrings/zeroc.gpg &&     echo "deb [signed-by=/usr/share/keyrings/zeroc.gpg] https://download.zeroc.com/ice/3.7/ubuntu22.04 stable main"         > /etc/apt/sources.list.d/zeroc-ice.list &&     apt-get update && apt-get install -y --no-install-recommends         zeroc-icegrid zeroc-icebox zeroc-ice-utils libzeroc-icestorm3.7 &&     apt-get purge -y gnupg wget && apt-get autoremove -y &&     rm -rf /var/lib/apt/lists/*
+#23 CACHED
+
+#24 [icegrid compilacion  6/11] COPY src/simulador-ami/pom.xml src/simulador-ami/
+#24 CACHED
+
+#25 [icegrid compilacion  8/11] COPY src/servidor-aplicacion/pom.xml src/servidor-aplicacion/
+#25 CACHED
+
+#26 [icegrid compilacion 11/11] RUN --mount=type=cache,target=/root/.m2     mvn -q -B -pl src/arquitectura-distribuida -am package dependency:copy-dependencies         -DskipTests -DincludeScope=runtime -DoutputDirectory=/fuente/src/arquitectura-distribuida/target/lib
+#26 CACHED
+
+#27 [icegrid compilacion  9/11] COPY src/nucleo/src src/nucleo/src
+#27 CACHED
+
+#28 [icegrid compilacion  3/11] COPY pom.xml ./
+#28 CACHED
+
+#29 [icegrid stage-1 3/8] RUN useradd -r -m -d /app smartgrid
+#29 CACHED
+
+#30 [icegrid stage-1 8/8] RUN mkdir -p /app/datos-icegrid && chmod +x /app/entrypoint.sh && chown -R smartgrid:smartgrid /app
+#30 CACHED
+
+#31 [servidor-aplicacion compilacion 11/12] COPY src/servidor-aplicacion/src src/servidor-aplicacion/src
+#31 CACHED
+
+#32 [servidor-aplicacion compilacion  5/12] COPY src/monolito-base/pom.xml src/monolito-base/
+#32 CACHED
+
+#33 [servidor-aplicacion compilacion  8/12] COPY src/servidor-aplicacion/pom.xml src/servidor-aplicacion/
+#33 CACHED
+
+#34 [servidor-aplicacion compilacion  7/12] COPY src/arquitectura-distribuida/pom.xml src/arquitectura-distribuida/
+#34 CACHED
+
+#35 [servidor-aplicacion compilacion  3/12] COPY pom.xml ./
+#35 CACHED
+
+#36 [servidor-aplicacion compilacion  4/12] COPY src/nucleo/pom.xml src/nucleo/
+#36 CACHED
+
+#37 [servidor-aplicacion compilacion  2/11] WORKDIR /fuente
+#37 CACHED
+
+#38 [servidor-aplicacion compilacion 10/12] COPY src/arquitectura-distribuida/src src/arquitectura-distribuida/src
+#38 CACHED
+
+#39 [servidor-aplicacion compilacion 12/12] RUN --mount=type=cache,target=/root/.m2     mvn -q -B -pl src/servidor-aplicacion -am package -DskipTests
+#39 CACHED
+
+#40 [servidor-aplicacion compilacion  6/12] COPY src/simulador-ami/pom.xml src/simulador-ami/
+#40 CACHED
+
+#41 [servidor-aplicacion stage-1 3/5] RUN addgroup -S smartgrid && adduser -S -G smartgrid smartgrid
+#41 CACHED
+
+#42 [servidor-aplicacion stage-1 2/5] RUN apk add --no-cache postgresql16-client
+#42 CACHED
+
+#43 [servidor-aplicacion stage-1 4/5] WORKDIR /app
+#43 CACHED
+
+#44 [servidor-aplicacion compilacion  9/12] COPY src/nucleo/src src/nucleo/src
+#44 CACHED
+
+#45 [servidor-aplicacion stage-1 5/5] COPY --from=compilacion /fuente/src/servidor-aplicacion/target/servidor-aplicacion.jar app.jar
+#45 CACHED
+
+#46 [icegrid] exporting to image
+#46 exporting layers done
+#46 exporting manifest sha256:c35935a706b7d400c0c306632d3edf2487216d79d45d0ba033d6b73e694d2890 0.1s done
+#46 exporting config sha256:f885c59180648c6d44b79dc096d26eb7212f1bcffdc4c32e0859935b1a52e893
+#46 exporting config sha256:f885c59180648c6d44b79dc096d26eb7212f1bcffdc4c32e0859935b1a52e893 0.1s done
+#46 exporting attestation manifest sha256:3b70f094e2b100397f4880c3f5b945529695a5de081b0df852a4e146c0e5bce0
+#46 exporting attestation manifest sha256:3b70f094e2b100397f4880c3f5b945529695a5de081b0df852a4e146c0e5bce0 0.6s done
+#46 exporting manifest list sha256:e68f97ea557be13549e965ae2d544c47173f6fbf7eb36ccb5326dd08101e5913
+#46 exporting manifest list sha256:e68f97ea557be13549e965ae2d544c47173f6fbf7eb36ccb5326dd08101e5913 0.4s done
+#46 naming to docker.io/smartgrid/icegrid-node:dev
+#46 naming to docker.io/smartgrid/icegrid-node:dev 0.1s done
+#46 unpacking to docker.io/smartgrid/icegrid-node:dev
+#46 unpacking to docker.io/smartgrid/icegrid-node:dev 0.2s done
+#46 DONE 2.2s
+
+#47 [servidor-aplicacion] exporting to image
+#47 exporting layers done
+#47 exporting manifest sha256:f5b3e13d5b64cb85bd6fa9171a275585b8b0b6f057a0e9ee4a05fcce82a91112 0.1s done
+#47 exporting config sha256:d71a9a29517330e7f026524944645fa8553a2f1244343218b5df53f8c6b0002f 0.1s done
+#47 exporting attestation manifest sha256:51c5a6efc4cf8f24fca4992300aba2167a3ea3e579295726a40d86e54c9769d2 0.6s done
+#47 exporting manifest list sha256:aea0e87b418aecca160d0fa82741c42c27eab0b1bd8348d2d2a8cf7c5e16baec 0.5s done
+#47 naming to docker.io/smartgrid/servidor-aplicacion:dev 0.1s done
+#47 unpacking to docker.io/smartgrid/servidor-aplicacion:dev 0.2s done
+#47 DONE 2.2s
+
+#48 [icegrid] resolving provenance for metadata file
+#48 DONE 0.0s
+
+#49 [servidor-aplicacion] resolving provenance for metadata file
+#49 DONE 0.0s
+ Image smartgrid/icegrid-node:dev Built 
+ Image smartgrid/servidor-aplicacion:dev Built 
+ Network smartgrid_dist_default Creating 
+ Network smartgrid_dist_default Created 
+ Container smartgrid_dist-postgres-1 Creating 
+ Container smartgrid_dist-postgres-1 Created 
+ Container smartgrid_dist-icegrid-1 Creating 
+ Container smartgrid_dist-icegrid-1 Created 
+ Container smartgrid_dist-servidor-aplicacion-1 Creating 
+ Container smartgrid_dist-servidor-aplicacion-1 Created 
+ Container smartgrid_dist-nginx-1 Creating 
+ Container smartgrid_dist-nginx-1 Created 
+ Container smartgrid_dist-postgres-1 Starting 
+ Container smartgrid_dist-postgres-1 Started 
+ Container smartgrid_dist-postgres-1 Waiting 
+ Container smartgrid_dist-postgres-1 Healthy 
+ Container smartgrid_dist-icegrid-1 Starting 
+ Container smartgrid_dist-icegrid-1 Started 
+ Container smartgrid_dist-icegrid-1 Waiting 
+ Container smartgrid_dist-icegrid-1 Healthy 
+ Container smartgrid_dist-servidor-aplicacion-1 Starting 
+ Container smartgrid_dist-servidor-aplicacion-1 Started 
+ Container smartgrid_dist-nginx-1 Starting 
+ Container smartgrid_dist-nginx-1 Started 
+[1;32m ok[0m sanos en 62 s: postgres icegrid servidor-aplicacion
+[1;34m==>[0m salud: {"servicio":"servidor-aplicacion","baseDatos":"UP","red":"CARGADA","circuitos":4,"transformadores":80,"medidores":720,"estado":"UP"}
+
+[1;34m==>[0m si la base es nueva, cargue el listado de red: bash scripts/distribuido/cargar-red.sh
+[1;34m==>[0m cargando /datos/telemetria_ami_piloto.csv (mes 3) en distribuido
+[1;32m ok[0m carga terminada en 98 min
+carga 3: COMPLETADA, 64281600 filas, 01:24:42
+[1;34m==>[0m lanzando balance del mes 3 en distribuido
+[1;32m ok[0m distribuido E6 mes 3: 347 s de reloj; {"numero":1,"estado":"COMPLETADA","solicitud":{"meses":[3],"transformadores":[]},"inicio":"2026-11-30T00:10:52.124042223Z","fin":"2026-11-30T00:16:32.621239270Z","duracion_ms":339271,"cpu_ms":0,"memoria_pico_mb":48,"transformadores_calculados":80,"circuitos_calculados":4,"sin_datos":0,"hallazgos":0,"error":""}
+antes 2026-11-30T00:10:47Z carga=11.79 16.60 14.68
+despues 2026-11-30T00:16:34Z carga=21.20 16.47 14.85
+FIN-E6-DIST

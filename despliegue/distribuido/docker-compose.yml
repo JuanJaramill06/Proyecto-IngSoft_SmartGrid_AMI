@@ -1,0 +1,117 @@
+name: smartgrid_dist
+
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${SMARTGRID_DB_NAME:-smartgrid}
+      POSTGRES_USER: ${SMARTGRID_DB_USER:-smartgrid}
+      POSTGRES_PASSWORD: ${SMARTGRID_DB_PASSWORD:?falta SMARTGRID_DB_PASSWORD en .env}
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../../db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ../../db/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+      - ../../db/cargas:/cargas:ro
+      - ${SMARTGRID_DATASET_DIR:?falta SMARTGRID_DATASET_DIR en .env}:/datos:ro
+    shm_size: 256mb
+    ports:
+      - "127.0.0.1:${SMARTGRID_DB_PUERTO_HOST:-15432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits:
+          cpus: "1.5"
+          memory: 6g
+    restart: unless-stopped
+
+  icegrid:
+    build:
+      context: ../..
+      dockerfile: src/arquitectura-distribuida/Dockerfile
+    image: smartgrid/icegrid-node:dev
+    environment:
+      ICEGRID_HOST: icegrid
+      ICEGRID_PUERTO_CLIENTE: "4061"
+      ICEGRID_PUERTO_ADMIN: "4062"
+      SMARTGRID_DB_HOST: postgres
+      SMARTGRID_DB_PORT: "5432"
+      SMARTGRID_DB_NAME: ${SMARTGRID_DB_NAME:-smartgrid}
+      SMARTGRID_DB_USER: ${SMARTGRID_DB_USER:-smartgrid}
+      SMARTGRID_DB_PASSWORD: ${SMARTGRID_DB_PASSWORD:?falta SMARTGRID_DB_PASSWORD en .env}
+      SMARTGRID_DB_POOL: ${SMARTGRID_DB_POOL:-10}
+      SMARTGRID_CLAVE_MEDIDORES: ${SMARTGRID_CLAVE_MEDIDORES:-}
+      SMARTGRID_CLAVE_MACROS: ${SMARTGRID_CLAVE_MACROS:-}
+      SMARTGRID_CLAVE_TERMINALES: ${SMARTGRID_CLAVE_TERMINALES:-}
+      SMARTGRID_CLAVE_CUADRILLAS: ${SMARTGRID_CLAVE_CUADRILLAS:-}
+    volumes:
+      - icegrid_data:/app/datos-icegrid
+      - ../../despliegue/distribuido/icegrid/smartgrid.xml:/descriptor/smartgrid.xml:ro
+    ports:
+      - "127.0.0.1:${SMARTGRID_ICEGRID_PUERTO_HOST:-14061}:4061"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 5g
+    restart: unless-stopped
+
+  servidor-aplicacion:
+    build:
+      context: ../..
+      dockerfile: src/servidor-aplicacion/Dockerfile
+    image: smartgrid/servidor-aplicacion:dev
+    environment:
+      SMARTGRID_DB_HOST: postgres
+      SMARTGRID_DB_PORT: "5432"
+      SMARTGRID_DB_NAME: ${SMARTGRID_DB_NAME:-smartgrid}
+      SMARTGRID_DB_USER: ${SMARTGRID_DB_USER:-smartgrid}
+      SMARTGRID_DB_PASSWORD: ${SMARTGRID_DB_PASSWORD:?falta SMARTGRID_DB_PASSWORD en .env}
+      SMARTGRID_DB_POOL: ${SMARTGRID_DB_POOL:-10}
+      SMARTGRID_ANIO_BALANCE: ${SMARTGRID_ANIO_BALANCE:-2025}
+      SMARTGRID_ICE_LOCATOR: "SmartGridIceGrid/Locator:tcp -h icegrid -p 4061"
+      SMARTGRID_ICE_MAESTRO: maestro-analitica
+      SMARTGRID_CARGAS_SQL_DIR: /app/cargas
+      SMARTGRID_CARGAS_DATOS_DIR: /datos
+    volumes:
+      - ../../db/cargas:/app/cargas:ro
+      - ${SMARTGRID_DATASET_DIR:?falta SMARTGRID_DATASET_DIR en .env}:/datos:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      icegrid:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.3"
+          memory: 1g
+    stop_grace_period: 20s
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:1.27-alpine
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "127.0.0.1:${SMARTGRID_NGINX_PUERTO_HOST:-18080}:80"
+    depends_on:
+      - servidor-aplicacion
+    deploy:
+      resources:
+        limits:
+          cpus: "0.2"
+          memory: 128m
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  icegrid_data:
